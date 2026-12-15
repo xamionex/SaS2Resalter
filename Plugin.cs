@@ -15,6 +15,7 @@ public class Plugin : BasePlugin
     internal static bool PendingMonsterReload;
     internal static bool PendingDialogReload;
     internal static bool PendingHazeburntReload;
+    internal static bool PendingSkillTreeReload;
 
     public override void Load()
     {

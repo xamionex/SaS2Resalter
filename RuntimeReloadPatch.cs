@@ -12,6 +12,7 @@ public static class RuntimeReloadPatch
     private static FileSystemWatcher _monsterWatcher;
     private static FileSystemWatcher _dialogWatcher;
     private static FileSystemWatcher _hazeburntSpawnWatcher;
+    private static FileSystemWatcher _skillTreeWatcher;
 
     public static void Init()
     {
@@ -68,6 +69,19 @@ public static class RuntimeReloadPatch
         };
         _hazeburntSpawnWatcher.Changed += (_, _) => Plugin.PendingHazeburntReload = true;
         _hazeburntSpawnWatcher.Created += (_, _) => Plugin.PendingHazeburntReload = true;
+
+        // Watch the custom skill tree override so preset Apply reloads without a restart.
+        var skillTreeDir = Path.Combine(dataDir, "SkillTree", "data");
+        Directory.CreateDirectory(skillTreeDir);
+        _skillTreeWatcher = new FileSystemWatcher(skillTreeDir, "skilltree.zsx")
+        {
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
+            EnableRaisingEvents = true
+        };
+        _skillTreeWatcher.Changed += (_, _) => Plugin.PendingSkillTreeReload = true;
+        _skillTreeWatcher.Created += (_, _) => Plugin.PendingSkillTreeReload = true;
+        _skillTreeWatcher.Deleted += (_, _) => Plugin.PendingSkillTreeReload = true;
+        _skillTreeWatcher.Renamed += (_, _) => Plugin.PendingSkillTreeReload = true;
     }
 
     [HarmonyPatch(typeof(Game1), "Update", typeof(GameTime))]
@@ -75,7 +89,7 @@ public static class RuntimeReloadPatch
     private static void Game1UpdatePostfix()
     {
         if (!Plugin.PendingLootReload && !Plugin.PendingMonsterReload && !Plugin.PendingDialogReload &&
-            !Plugin.PendingHazeburntReload) return;
+            !Plugin.PendingHazeburntReload && !Plugin.PendingSkillTreeReload) return;
 
         // Only reload when no mission is active
         var session = GameSessionMgr.gameSession;
@@ -131,6 +145,13 @@ public static class RuntimeReloadPatch
             }
         }
 
+        // Skill tree: reload the loader override or fall back to the game file.
+        if (Plugin.PendingSkillTreeReload)
+        {
+            Plugin.PendingSkillTreeReload = false;
+            SkillTreeOverridePatch.Reload();
+        }
+
         // Hazeburnt spawn pools: rebuild the per-area lists from the config.
         if (Plugin.PendingHazeburntReload)
         {
@@ -155,4 +176,6 @@ public static class RuntimeReloadPatch
     public static void TriggerDialogReload() => Plugin.PendingDialogReload = true;
 
     public static void TriggerHazeburntSpawnReload() => Plugin.PendingHazeburntReload = true;
+
+    public static void TriggerSkillTreeReload() => Plugin.PendingSkillTreeReload = true;
 }
