@@ -32,6 +32,10 @@ public class Plugin : BasePlugin
             System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter"),
             msg => Instance.Log.LogInfo(msg)
         );
+        SidecarConfigLoader.Configure(
+            System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter"),
+            msg => Instance.Log.LogWarning(msg)
+        );
         CharacterClassLibrary.Configure(
             System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter"),
             msg => Instance.Log.LogInfo(msg)
