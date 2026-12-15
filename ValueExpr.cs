@@ -15,7 +15,8 @@ namespace SaS2Resalter
         {
             "lvl", "str", "end", "dex", "will", "mag", "wis", "scalem", "scalew", "eqp", "xhp", "hp",
             "xmp", "mp", "xsp", "sp", "fat", "wds", "cpt", "salt", "gold", "weapon", "mainrank",
-            "element", "brand", "nobal", "corrupt", "softcap", "vit", "luck", "true", "false",
+            "element", "brand", "nobal", "corrupt", "softcap", "vit", "luck", "vala", "valb",
+            "true", "false",
         };
 
         public abstract class Node
