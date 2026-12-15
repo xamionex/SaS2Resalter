@@ -12,6 +12,13 @@ The editor writes both files on Apply. Invalid files are logged and ignored. Cas
 `hit` once per cast and enemy when a cast-owned projectile, effect or direct damage command hits
 an enemy. `hit_target()` returns the hit enemy id.
 
+## Value expressions
+
+`ValueExpr.cs` contains the shared Desalinated expression parser and evaluator for numbers,
+keywords, arithmetic, comparisons, `and`/`or`/`not`, ternary expressions, parentheses and the
+`min`, `max`, `abs`, `sqrt`, `floor`, `ceil`, `round`, `clamp` and `pow` functions. It matches
+the Rust implementation and runs the shared `value_expr_vectors.json` fixture.
+
 ## Skill tree override
 
 A custom skill tree at `SkillTree/data/skilltree.zsx` in the loader config folder is loaded at
