@@ -7,7 +7,10 @@ Made with https://github.com/xamionex/SaltAndSacrificeBepInExTemplate
 ## Spell scripts
 
 Cast scripts are read from `spell_defs.json` and `spell_scripts.json` in the loader config folder.
-The editor writes both files on Apply. Invalid files are logged and ignored.
+The editor writes both files on Apply. Invalid files are logged and ignored. Cast scripts run the
+`cast` event synchronously, schedule `tick` and `expire` events while the caster is alive, and run
+`hit` once per cast and enemy when a cast-owned projectile, effect or direct damage command hits
+an enemy. `hit_target()` returns the hit enemy id.
 
 ## Skill tree override
 

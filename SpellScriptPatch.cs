@@ -65,12 +65,23 @@ public static class SpellScriptPatch
             }
             if (!rage && !mpCost) mpCost = true;
 
-            var host = new SaS2SpellHost(c, p, loc, traj);
-            if (graphScript != null)
-                new GraphVm(graphScript, host).RunEvent("cast");
-            else
-                new ScriptVm(legacyScript, host).RunEvent("cast");
-            SpellEventPatch.Register(c, graphScript, legacyScript);
+            int castInstance = SpellEventPatch.BeginCast(c, graphScript, legacyScript);
+            var host = new SaS2SpellHost(c, p, loc, traj, castInstance);
+            try
+            {
+                SpellEventPatch.RunEvent(castInstance, () =>
+                {
+                    if (graphScript != null)
+                        new GraphVm(graphScript, host).RunEvent("cast");
+                    else
+                        new ScriptVm(legacyScript, host).RunEvent("cast");
+                });
+            }
+            catch
+            {
+                SpellEventPatch.Remove(castInstance);
+                throw;
+            }
 
             if (rage) c.rage -= cost;
             if (mpCost) c.mp -= cost;
@@ -132,12 +143,16 @@ internal sealed class SaS2SpellHost : IScriptHost
     private readonly Character _c;
     private readonly Vector2 _origin;
     private readonly Vector2 _aim;
+    private readonly int _castInstanceId;
+    private readonly int _hitTarget;
     private readonly Random _rng = new Random(1337);
     private double _time;
 
-    public SaS2SpellHost(Character c, Particle p, Vector2 loc, Vector2 traj)
+    public SaS2SpellHost(Character c, Particle p, Vector2 loc, Vector2 traj, int castInstanceId = -1, int hitTarget = -1)
     {
         _c = c;
+        _castInstanceId = castInstanceId;
+        _hitTarget = hitTarget;
         if (loc.X == 0f && loc.Y == 0f)
             _origin = c.loc + new Vector2(0f, -50f);
         else
@@ -163,7 +178,7 @@ internal sealed class SaS2SpellHost : IScriptHost
             case "aim_angle":
                 return Val.Number(Math.Atan2(_aim.Y, _aim.X) * 180.0 / Math.PI);
             case "time": return Val.Number(_time);
-            case "hit_target": return Val.Number(-1);
+            case "hit_target": return Val.Number(_hitTarget);
             case "enemy_list":
                 {
                     var ids = new List<Val>();
@@ -252,7 +267,10 @@ internal sealed class SaS2SpellHost : IScriptHost
                         if (e == null) continue;
                         var delta = e.loc - center;
                         if (delta.LengthSquared() <= radius * radius)
+                        {
                             HitManager.DealDamage(e, damage);
+                            if (damage > 0f) SpellEventPatch.NotifyDirectHit(_castInstanceId, e.ID);
+                        }
                     }
                     return Val.Bool(true);
                 }
@@ -261,7 +279,11 @@ internal sealed class SaS2SpellHost : IScriptHost
                     var id = (int)ArgNum(args, 0);
                     var damage = (float)ArgNum(args, 1);
                     var e = CharacterAt(id);
-                    if (e != null) HitManager.DealDamage(e, damage);
+                    if (e != null)
+                    {
+                        HitManager.DealDamage(e, damage);
+                        if (damage > 0f) SpellEventPatch.NotifyDirectHit(_castInstanceId, e.ID);
+                    }
                     return Val.Bool(true);
                 }
             case "heal":
