@@ -78,7 +78,7 @@ public static class TextureOverridePatch
         return File.Exists(path) ? path : null;
     }
 
-    internal static CommonTexture2D LoadCommonTextureFromPng(string pngPath)
+    internal static XnaTexture2D LoadXnaTextureFromPng(string pngPath)
     {
         var gd = Game1.Instance?.GraphicsDevice;
         if (gd == null)
@@ -87,13 +87,8 @@ public static class TextureOverridePatch
             return null;
         }
 
-        // Decode the PNG ourselves. Texture2D.FromStream uses an image-loading path that depends on
-        // SharpDX.MediaFoundation/Mathematics, which are unavailable in the game's runtime, so we
-        // build the texture from decoded pixels via SetData (a core path that works).
         var img = PngDecoder.Decode(File.ReadAllBytes(pngPath));
         var xna = new XnaTexture2D(gd, img.Width, img.Height);
-
-        // PNG is straight (non-premultiplied) alpha; the game's content is premultiplied.
         var data = new XnaColor[img.Width * img.Height];
         for (var i = 0; i < data.Length; i++)
         {
@@ -101,10 +96,14 @@ public static class TextureOverridePatch
             data[i] = XnaColor.FromNonPremultiplied(
                 img.Rgba[o], img.Rgba[o + 1], img.Rgba[o + 2], img.Rgba[o + 3]);
         }
-
         xna.SetData(data);
+        return xna;
+    }
 
-        return WrapXnaTexture(xna);
+    internal static CommonTexture2D LoadCommonTextureFromPng(string pngPath)
+    {
+        var xna = LoadXnaTextureFromPng(pngPath);
+        return xna == null ? null : WrapXnaTexture(xna);
     }
 
     /// Wrap a MonoGame Texture2D into the game's Common.Texture2D abstraction.

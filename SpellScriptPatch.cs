@@ -238,10 +238,13 @@ internal sealed class SaS2SpellHost : IScriptHost
                 }
             case "spawn_effect":
                 {
+                    var kind = ArgStr(args, 0);
                     var x = ArgNum(args, 1);
                     var y = ArgNum(args, 2);
                     var angle = ArgNum(args, 3);
                     var scale = ArgNum(args, 4);
+                    if (SpellAssetLibrary.TrySpawnEffect(kind, (float)x, (float)y, (float)angle, (float)scale, _c.ID))
+                        return Val.Bool(true);
                     ParticleManager.AddAdditiveParticle(
                         1,
                         new Vector2((float)x, (float)y),
@@ -329,7 +332,8 @@ internal sealed class SaS2SpellHost : IScriptHost
             case "play_sound":
                 {
                     var sound = ArgStr(args, 0);
-                    if (!string.IsNullOrEmpty(sound)) SpellScriptPatch.TryPlaySound(sound, _c.loc);
+                    if (!string.IsNullOrEmpty(sound) && !SpellScriptPatch.TryPlaySound(sound, _c.loc))
+                        SpellAssetLibrary.WarnOnce("sound:" + sound, "[SpellScript] Unknown sound '" + sound + "'");
                     return Val.Bool(true);
                 }
             default:

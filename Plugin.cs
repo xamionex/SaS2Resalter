@@ -28,6 +28,10 @@ public class Plugin : BasePlugin
             System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter"),
             msg => Instance.Log.LogInfo(msg)
         );
+        SpellAssetLibrary.Configure(
+            System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter"),
+            msg => Instance.Log.LogInfo(msg)
+        );
         CharacterClassLibrary.Configure(
             System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter"),
             msg => Instance.Log.LogInfo(msg)
