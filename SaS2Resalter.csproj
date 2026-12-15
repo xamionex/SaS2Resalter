@@ -29,6 +29,10 @@
         <Reference Include="lib\*.exe" Private="False"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <Compile Remove="tests/**/*.cs"/>
+    </ItemGroup>
+
     <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
         <ItemGroup>
             <PluginInfoLines Include="internal static class PluginInfo {"/>
