@@ -22,6 +22,10 @@ public class Plugin : BasePlugin
 
         // Set up the runtime-reload watcher
         RuntimeReloadPatch.Init();
+        SpellScriptLibrary.Configure(
+            System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter"),
+            msg => Instance.Log.LogInfo(msg)
+        );
 
         var harmony = new Harmony(PluginInfo.PluginGuid);
         harmony.PatchAll();
