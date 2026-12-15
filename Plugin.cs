@@ -16,6 +16,7 @@ public class Plugin : BasePlugin
     internal static bool PendingDialogReload;
     internal static bool PendingHazeburntReload;
     internal static bool PendingSkillTreeReload;
+    internal static bool PendingClassReload;
 
     public override void Load()
     {
@@ -24,6 +25,10 @@ public class Plugin : BasePlugin
         // Set up the runtime-reload watcher
         RuntimeReloadPatch.Init();
         SpellScriptLibrary.Configure(
+            System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter"),
+            msg => Instance.Log.LogInfo(msg)
+        );
+        CharacterClassLibrary.Configure(
             System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter"),
             msg => Instance.Log.LogInfo(msg)
         );

@@ -1,4 +1,5 @@
 using System.IO;
+using Bestiary.cosmetics;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
 using ProjectMage;
@@ -13,6 +14,7 @@ public static class RuntimeReloadPatch
     private static FileSystemWatcher _dialogWatcher;
     private static FileSystemWatcher _hazeburntSpawnWatcher;
     private static FileSystemWatcher _skillTreeWatcher;
+    private static FileSystemWatcher _characterClassWatcher;
 
     public static void Init()
     {
@@ -82,6 +84,19 @@ public static class RuntimeReloadPatch
         _skillTreeWatcher.Created += (_, _) => Plugin.PendingSkillTreeReload = true;
         _skillTreeWatcher.Deleted += (_, _) => Plugin.PendingSkillTreeReload = true;
         _skillTreeWatcher.Renamed += (_, _) => Plugin.PendingSkillTreeReload = true;
+
+        // Watch the custom character class override.
+        var rulesDir = Path.Combine(dataDir, "rules");
+        Directory.CreateDirectory(rulesDir);
+        _characterClassWatcher = new FileSystemWatcher(rulesDir, "charclass.json")
+        {
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,
+            EnableRaisingEvents = true
+        };
+        _characterClassWatcher.Changed += (_, _) => Plugin.PendingClassReload = true;
+        _characterClassWatcher.Created += (_, _) => Plugin.PendingClassReload = true;
+        _characterClassWatcher.Deleted += (_, _) => Plugin.PendingClassReload = true;
+        _characterClassWatcher.Renamed += (_, _) => Plugin.PendingClassReload = true;
     }
 
     [HarmonyPatch(typeof(Game1), "Update", typeof(GameTime))]
@@ -89,7 +104,8 @@ public static class RuntimeReloadPatch
     private static void Game1UpdatePostfix()
     {
         if (!Plugin.PendingLootReload && !Plugin.PendingMonsterReload && !Plugin.PendingDialogReload &&
-            !Plugin.PendingHazeburntReload && !Plugin.PendingSkillTreeReload) return;
+            !Plugin.PendingHazeburntReload && !Plugin.PendingSkillTreeReload &&
+            !Plugin.PendingClassReload) return;
 
         // Only reload when no mission is active
         var session = GameSessionMgr.gameSession;
@@ -142,6 +158,23 @@ public static class RuntimeReloadPatch
             catch (System.Exception ex)
             {
                 Plugin.Instance.Log.LogError($"Hot-reload dialog failed: {ex}");
+            }
+        }
+
+        // Character classes: rebuild the class list from the override or fall back to vanilla.
+        if (Plugin.PendingClassReload)
+        {
+            Plugin.PendingClassReload = false;
+            var oldClasses = ClassCatalog.cosmeticClass;
+            try
+            {
+                ClassCatalog.Init();
+                Plugin.Instance.Log.LogInfo("Character classes hot-reloaded.");
+            }
+            catch (System.Exception ex)
+            {
+                ClassCatalog.cosmeticClass = oldClasses;
+                Plugin.Instance.Log.LogError($"Hot-reload character classes failed: {ex}");
             }
         }
 

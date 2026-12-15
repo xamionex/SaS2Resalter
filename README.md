@@ -17,6 +17,15 @@ invalid override falls back to the game file. Trees over 500 nodes are rejected 
 format stores only 500 unlock slots; disabled nodes (type -1) are skipped and guarded in
 `SkillTree.GetCanUnlock`.
 
+## Character class override
+
+`rules/charclass.json` in the loader config folder overrides the 8 starting classes and can
+append custom classes after them. Each class carries 13 localized titles, 11 loot item names,
+5 consumable slots, 9 starting stats and 3 class skill unlocks. The loader applies the file
+after `ClassCatalog.Init`, resolves item names through the loot catalog, clamps skill ids to
+the loaded skill tree, keeps the previous valid data on invalid files, and hot-reloads from
+the main menu.
+
 ## Credits
 
 - [Salt and Sanctuary: Desalinated](https://www.nexusmods.com/saltandsanctuary/mods/9) by
