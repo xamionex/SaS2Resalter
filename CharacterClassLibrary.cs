@@ -97,6 +97,37 @@ internal static class CharacterClassLibrary
         }
     }
 
+    /// <summary>
+    /// Returns the configured starting stats for an overridden vanilla class or a custom class.
+    /// The edit is applied as a base stat delta on top of the game's skill-tree calculation.
+    /// </summary>
+    public static bool TryGetConfiguredStats(int classIndex, out int[] stats)
+    {
+        RefreshIfChanged();
+        CharacterClassOverride def = null;
+        lock (Gate)
+        {
+            if (classIndex >= VanillaClassCount)
+            {
+                int customIndex = classIndex - VanillaClassCount;
+                if (customIndex >= 0 && customIndex < _customs.Count)
+                    def = _customs[customIndex];
+            }
+            else if (classIndex >= 0 && classIndex < VanillaClassCount)
+            {
+                CharacterClassOverride value;
+                if (_classes.TryGetValue(classIndex, out value)) def = value;
+            }
+        }
+        if (def != null && def.Stats != null && def.Stats.Length > 0)
+        {
+            stats = def.Stats;
+            return true;
+        }
+        stats = null;
+        return false;
+    }
+
     public static void Apply()
     {
         RefreshIfChanged();
