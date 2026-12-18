@@ -36,6 +36,31 @@ after `ClassCatalog.Init`, resolves item names through the loot catalog, clamps 
 the loaded skill tree, keeps the previous valid data on invalid files, and hot-reloads from
 the main menu.
 
+## Rule sidecars
+
+Rule files live under `rules/` in the loader config folder. They are read at startup and
+re-checked while a menu is open outside a mission. A missing file keeps vanilla behavior and an
+invalid file keeps the previous valid data. The schemas are in the editor's `docs/sidecars.md`.
+
+- `rules/letterscaling.json`: stat scaling letter thresholds.
+- `rules/lootupgrades.json`: upgrade material and count per item and level (+0 to +10).
+- `rules/weaponclasses.json`: stamina cost and poise damage per weapon subtype.
+- `rules/charactersheet.json`: player base stats, softcap, stamina regen, run speed, parry
+  window, death losses, sell ratio and fall damage.
+- `rules/globals.json`: armor defense divisor and status effect damage, duration, buildup and
+  threshold ratios.
+- `skilltree_ext.json`: `max_level` of stat skill nodes.
+- `spell_defs.json` entries named after a consumable run their script when the item is used.
+- `expression` entries in `charm_boosts.json` and `artifact_boosts.json`: boost values computed
+  from player level, stats, current pools, silver and experience.
+- `rules/texturelist.json`: entries with a `sprite_reference` become new game texture names.
+
+## Tests
+
+- `dotnet run` in `tests/RuleVectors` checks the sidecar parsers.
+- `tests/PatchSmoke` applies the patches to `lib/ProjectMage.exe` under mono without starting
+  the game. See the header of its `Program.cs`.
+
 ## Credits
 
 - [Salt and Sanctuary: Desalinated](https://www.nexusmods.com/saltandsanctuary/mods/9) by
