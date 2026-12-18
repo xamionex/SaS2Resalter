@@ -98,8 +98,8 @@ public static class SpellAssetLibrary
         var assetsPath = Path.Combine(_root, "spell_assets.json");
         var listPath = Path.Combine(_root, "rules", "texturelist.json");
         long stamp = 0;
-        if (File.Exists(assetsPath)) stamp ^= File.GetLastWriteTimeUtc(assetsPath).Ticks;
-        if (File.Exists(listPath)) stamp ^= File.GetLastWriteTimeUtc(listPath).Ticks;
+        if (File.Exists(assetsPath)) stamp = unchecked(stamp * 31 + File.GetLastWriteTimeUtc(assetsPath).Ticks);
+        if (File.Exists(listPath)) stamp = unchecked(stamp * 31 + File.GetLastWriteTimeUtc(listPath).Ticks);
         if (stamp == _stamp) return;
         try
         {

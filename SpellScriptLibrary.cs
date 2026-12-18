@@ -70,8 +70,8 @@ namespace SaS2Resalter
             var defPath = Path.Combine(_root, "spell_defs.json");
             var scriptsPath = Path.Combine(_root, "spell_scripts.json");
             long stamp = 0;
-            if (File.Exists(defPath)) stamp ^= File.GetLastWriteTimeUtc(defPath).Ticks;
-            if (File.Exists(scriptsPath)) stamp ^= File.GetLastWriteTimeUtc(scriptsPath).Ticks;
+            if (File.Exists(defPath)) stamp = unchecked(stamp * 31 + File.GetLastWriteTimeUtc(defPath).Ticks);
+            if (File.Exists(scriptsPath)) stamp = unchecked(stamp * 31 + File.GetLastWriteTimeUtc(scriptsPath).Ticks);
             if (stamp == _stamp) return;
             _stamp = stamp;
             try
