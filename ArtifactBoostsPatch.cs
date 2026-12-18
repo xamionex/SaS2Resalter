@@ -30,6 +30,9 @@ public static class ArtifactBoostsPatch
     private static string ConfigPath =>
         Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter", "artifact_boosts.json");
 
+    private static readonly AccessTools.FieldRef<PlayerEquipment, Player> PlayerRef =
+        AccessTools.FieldRefAccess<PlayerEquipment, Player>("p");
+
     private static Dictionary<string, float[]> _boosts;
     private static long _lastFileTime;
     private static readonly Random _rand = new();
@@ -69,6 +72,13 @@ public static class ArtifactBoostsPatch
     /// Returns the configured value for a field, or -1 if not overridden.
     public static float GetBoostValue(int field)
     {
+        var expressions = RuleStore.ArtifactExpressions;
+        if (expressions != null && expressions.Has(field))
+        {
+            return expressions.TryEvaluate(field, BoostContext.ForMainPlayer(), out var evaluated)
+                ? evaluated
+                : -1f;
+        }
         if (!Boosts.TryGetValue(field.ToString(), out var b)) return -1f;
         if (b.Length < 4) return -1f;
         if (b[2] > 0.5f) return b[3]; // static
@@ -84,7 +94,7 @@ public static class ArtifactBoostsPatch
     [HarmonyPatch(typeof(PlayerEquipment), "GetArtifactVal")]
     [HarmonyPostfix]
     // ReSharper disable once InconsistentNaming
-    private static void GetArtifactVal_Postfix(int field, ref float __result)
+    private static void GetArtifactVal_Postfix(PlayerEquipment __instance, int field, ref float __result)
     {
         try
         {
@@ -92,6 +102,13 @@ public static class ArtifactBoostsPatch
             // when no equipped artifact contributes the field, and the override must not leak
             // into stats for artifacts that are merely owned or in the shop preview.
             if (__result <= 0f) return;
+            var expressions = RuleStore.ArtifactExpressions;
+            if (expressions != null && expressions.Has(field))
+            {
+                if (expressions.TryEvaluate(field, BoostContext.For(PlayerRef(__instance)), out var value))
+                    __result = value;
+                return;
+            }
             var v = GetBoostValue(field);
             if (v < 0f) return; // no override, keep the original
             __result = v;

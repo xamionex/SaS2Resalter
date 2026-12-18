@@ -34,6 +34,9 @@ public static class CharmBoostsPatch
     private static string ConfigPath =>
         Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter", "charm_boosts.json");
 
+    private static readonly AccessTools.FieldRef<PlayerEquipment, Player> PlayerRef =
+        AccessTools.FieldRefAccess<PlayerEquipment, Player>("p");
+
     private static Dictionary<string, float[]> _boosts;
     private static long _lastFileTime;
     private static readonly Random _rand = new();
@@ -143,6 +146,13 @@ public static class CharmBoostsPatch
     /// This is the value the tooltip should show (the scalar times the vanilla magnitude).
     public static float GetBoostValue(int flag)
     {
+        var expressions = RuleStore.CharmExpressions;
+        if (expressions != null && expressions.Has(flag))
+        {
+            return expressions.TryEvaluate(flag, BoostContext.ForMainPlayer(), out var evaluated)
+                ? evaluated
+                : -1f;
+        }
         var scalar = GetBoostScalar(flag);
         return scalar < 0f ? -1f : scalar * VanillaValue(flag);
     }
@@ -213,6 +223,14 @@ public static class CharmBoostsPatch
             // when no equipped talisman carries it, and the override must not leak into stats
             // for charms that are merely owned or in the shop preview.
             if (__result <= 0f) return;
+            var expressions = RuleStore.CharmExpressions;
+            if (expressions != null && expressions.Has(flag))
+            {
+                var vanilla = VanillaValue(flag);
+                if (vanilla > 0f && expressions.TryEvaluate(flag, BoostContext.For(PlayerRef(__instance)), out var value))
+                    __result = value / vanilla;
+                return;
+            }
             var scalar = GetBoostScalar(flag);
             if (scalar < 0f) return; // no override, keep the original
             __result = scalar;

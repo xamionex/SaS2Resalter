@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net452</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net45" Version="1.0.2" PrivateAssets="all" />
+    <Compile Include="*.cs" />
+    <Reference Include="../../lib/0Harmony.dll" />
+    <Reference Include="../../lib/ProjectMage.exe" />
+    <Reference Include="../../lib/CommonMonoGame.dll" />
+    <Reference Include="../../lib/MonoGame.Framework.dll" />
+    <Reference Include="../../bin/Release/net452/amione.SaS2Resalter.dll" />
+    <None Include="../../lib/*.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../lib/ProjectMage.exe" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -46,11 +46,18 @@ public static class TextureOverridePatch
         try
         {
             var assetName = AccessTools.Field(__instance.GetType(), "assetName")?.GetValue(__instance) as string;
-            var pngPath = ResolveOverridePath(assetName);
-            if (pngPath == null) return true; // no override -> vanilla load
+            var custom = TryResolveCustom(assetName, out var pngPath);
+            if (!custom) pngPath = ResolveOverridePath(assetName);
+            if (pngPath == null && !custom) return true; // no override -> vanilla load
 
-            var common = LoadCommonTextureFromPng(pngPath);
-            if (common == null) return true; // failed -> vanilla load
+            var common = pngPath == null ? null : TryLoadPng(pngPath);
+            if (common == null)
+            {
+                if (!custom) return true; // failed -> vanilla load
+                // A custom name has no game asset to fall back to.
+                Plugin.Instance.Log.LogWarning($"[TextureOverride] No usable PNG for '{assetName}', using a blank.");
+                common = Game1.nullTex;
+            }
 
             // Complete the task through its own (locked) CompleteTask so GetIsComplete stays correct.
             var complete = AccessTools.Method(__instance.GetType(), "CompleteTask");
@@ -62,6 +69,30 @@ public static class TextureOverridePatch
         {
             Plugin.Instance.Log.LogWarning($"[TextureOverride] Override failed, using vanilla: {ex.Message}");
             return true;
+        }
+    }
+
+    /// True for a registered custom name, with its PNG path or null when the file is gone.
+    private static bool TryResolveCustom(string assetName, out string path)
+    {
+        path = null;
+        if (assetName == null || !assetName.StartsWith("gfx/")) return false;
+        if (!CustomTextureRegistry.TryGetFile(assetName.Substring(4), out var file)) return false;
+        var candidate = Path.Combine(TexturesDir, file + ".png");
+        if (File.Exists(candidate)) path = candidate;
+        return true;
+    }
+
+    private static CommonTexture2D TryLoadPng(string pngPath)
+    {
+        try
+        {
+            return LoadCommonTextureFromPng(pngPath);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Instance.Log.LogWarning($"[TextureOverride] Failed to load '{pngPath}': {ex.Message}");
+            return null;
         }
     }
 

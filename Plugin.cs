@@ -41,6 +41,11 @@ public class Plugin : BasePlugin
             msg => Instance.Log.LogInfo(msg)
         );
 
+        RuleStore.Log = msg => Instance.Log.LogInfo(msg);
+        CustomTextureRegistry.TexturesDir =
+            System.IO.Path.Combine(Paths.ConfigPath, "amione.SaS2Resalter", "textures");
+        RuleStore.Refresh();
+
         var harmony = new Harmony(PluginInfo.PluginGuid);
         harmony.PatchAll();
         Instance.Log.LogInfo($"{PluginInfo.PluginName} v{PluginInfo.PluginVersion} loaded.");
