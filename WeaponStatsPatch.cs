@@ -2,6 +2,7 @@ using System;
 using HarmonyLib;
 using LootHero.loot;
 using ProjectMage.character;
+using ProjectMage.hit;
 using ProjectMage.player;
 
 namespace SaS2Resalter;
@@ -112,6 +113,18 @@ public static class WeaponStatsPatch
                  PlayerMgr.player[character.playerIdx].equipment.anim.IsAttacking(character))
             speed = Held(equipment, out _)?.AttackSpeed;
         if (speed.HasValue) __result *= speed.Value;
+    }
+
+    // The game sets the block animation of a parry here, so the attack has to start after it.
+    // Only the machine of the parrying player gets this far with that player.
+    [HarmonyPatch(typeof(HitManager), nameof(HitManager.Block))]
+    [HarmonyPostfix]
+    private static void AttackOnParry(Character targ, int block)
+    {
+        if (block is not (3 or 4) || targ == null || targ.playerIdx < 0) return;
+        var player = PlayerMgr.player[targ.playerIdx];
+        if (player == null || !player.isLocal || Held(player.equipment, out _)?.AttackOnParry != true) return;
+        player.equipment.anim.SetAttack(targ);
     }
 
     private static readonly AccessTools.FieldRef<CharUpdate, Character> CharacterRef =

@@ -190,6 +190,7 @@ public sealed class ItemBonusRules
         public float? AttackSpeed;
         public float? Reach;
         public float? CastSpeed;
+        public bool AttackOnParry;
     }
 
     private readonly Dictionary<string, WeaponStats> _weapons = new(StringComparer.OrdinalIgnoreCase);
@@ -232,8 +233,10 @@ public sealed class ItemBonusRules
                 AttackSpeed = Number(fields, "attack_speed", 0.25f, 3f),
                 Reach = Number(fields, "reach", 0.25f, 3f),
                 CastSpeed = Number(fields, "cast_speed", 0.25f, 3f),
+                AttackOnParry = MiniJson.Bool(MiniJson.Field(fields, "attack_on_parry")),
             };
-            if ((stats.Stamina ?? stats.Poise ?? stats.AttackSpeed ?? stats.Reach ?? stats.CastSpeed).HasValue)
+            if (stats.AttackOnParry ||
+                (stats.Stamina ?? stats.Poise ?? stats.AttackSpeed ?? stats.Reach ?? stats.CastSpeed).HasValue)
                 rules._weapons[pair.Key] = stats;
             var shot = MiniJson.Str(MiniJson.Field(fields, "shoots"));
             if (shot.Length > 0) rules._shots[pair.Key] = shot;
