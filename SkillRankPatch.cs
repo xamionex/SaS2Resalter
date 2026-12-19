@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using Chronicler.skilltree;
 using HarmonyLib;
+using ProjectMage.player;
 
 namespace SaS2Resalter;
 
@@ -22,6 +23,22 @@ public static class SkillRankPatch
     {
         if (node == null || node.type < 0 || node.type > LastStatType) return null;
         return RuleStore.SkillRanks?.Max(node.name, node.ID);
+    }
+
+    // The game adds the value of a node with a value above 1 only once, whatever its rank is.
+    [HarmonyPatch(typeof(PlayerStats), nameof(PlayerStats.UpdateStats))]
+    [HarmonyPostfix]
+    // ReSharper disable once InconsistentNaming
+    private static void UpdateStatsPostfix(PlayerStats __instance)
+    {
+        if (RuleStore.SkillRanks == null || SkillTree.nodes == null) return;
+        for (var i = 0; i < SkillTree.nodes.Length && i < __instance.treeUnlocks.Length; i++)
+        {
+            var node = SkillTree.nodes[i];
+            var rank = __instance.treeUnlocks[i];
+            if (rank < 2 || node == null || node.value < 2) continue;
+            if (Override(node) is { } max) __instance.stat[node.type] += node.value * (Math.Min(rank, max) - 1);
+        }
     }
 
     private static int UnlockLimit(SkillNode node) => Override(node) ?? VanillaMax;
