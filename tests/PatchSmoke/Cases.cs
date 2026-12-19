@@ -18,6 +18,7 @@ internal static partial class Program
         SkillRankCases(harmony);
         ConsumableCases(harmony);
         ItemBonusCases(harmony);
+        ItemTriggerCases(harmony);
     }
 
     private static void LetterCases(Harmony harmony)

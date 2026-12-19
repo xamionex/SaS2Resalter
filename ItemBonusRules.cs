@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace SaS2Resalter;
 
 /// <summary>
-/// Passive item bonuses from the affix lists of item_ext.json, keyed by internal item name.
+/// Item bonuses from the affix lists of item_ext.json, keyed by internal item name.
 /// Indices 0 to 34 are the game's artifact stats, the ones after them are stats artifacts do not cover.
 /// </summary>
 public sealed class ItemBonusRules
@@ -14,7 +14,46 @@ public sealed class ItemBonusRules
     public const int FocusMult = 36;
     public const int StaminaMult = 37;
     public const int EquipLoad = 38;
-    public const int FieldCount = 39;
+    public const int RunSpeedMult = 39;
+    public const int RunSpeedAdd = 40;
+    public const int FallReduction = 41;
+    public const int NoFallDeath = 42;
+    public const int ParryDuration = 43;
+    public const int HealthRegen = 44;
+    public const int FocusRegen = 45;
+    public const int StaminaRegen = 46;
+    public const int ThornsBlock = 47;
+    public const int ThornsGetHit = 48;
+    private const int TriggerBase = 50;
+    private const int GainCount = 10;
+
+    public enum Trigger
+    {
+        Hit,
+        Kill,
+        Parry,
+        Block,
+        GetHit
+    }
+
+    /// <summary>What a trigger gives. The percent gains are a fraction of the damage dealt.</summary>
+    public enum Gain
+    {
+        Health,
+        Focus,
+        Stamina,
+        Salt,
+        Silver,
+        HealthPercent,
+        FocusPercent,
+        StaminaPercent,
+        EnemyPoison,
+        SelfPoison
+    }
+
+    public static int Field(Trigger trigger, Gain gain) => TriggerBase + (int)trigger * GainCount + (int)gain;
+
+    public const int FieldCount = TriggerBase + 5 * GainCount;
 
     private readonly struct Target
     {
@@ -32,8 +71,48 @@ public sealed class ItemBonusRules
     private static Target Flat(params int[] fields) => new(1f, fields);
     private static Target Percent(params int[] fields) => new(100f, fields);
 
-    private static readonly Dictionary<string, Target> Targets = new(StringComparer.Ordinal)
+    private static Dictionary<string, Target> BuildTargets()
     {
+        var targets = new Dictionary<string, Target>(PassiveTargets, StringComparer.Ordinal);
+        foreach (Trigger trigger in Enum.GetValues(typeof(Trigger)))
+        {
+            var suffix = trigger.ToString().ToUpperInvariant();
+            void Add(string id, Gain gain) => targets.Add(id, Flat(Field(trigger, gain)));
+            Add("ADD_HP_" + suffix, Gain.Health);
+            Add("ADD_MP_" + suffix, Gain.Focus);
+            Add("ADD_SP_" + suffix, Gain.Stamina);
+            Add("ADD_SALT_" + suffix, Gain.Salt);
+            Add("ADD_GOLD_" + suffix, Gain.Silver);
+            if (trigger == Trigger.Hit)
+            {
+                Add("ADD_HP_HIT_PERCENT", Gain.HealthPercent);
+                Add("ADD_MP_HIT_PERCENT", Gain.FocusPercent);
+                Add("ADD_SP_HIT_PERCENT", Gain.StaminaPercent);
+                Add("ADD_POISON_BUILDUP_HIT", Gain.EnemyPoison);
+            }
+            else if (trigger != Trigger.Kill)
+            {
+                Add("ADD_POISON_" + suffix, Gain.EnemyPoison);
+            }
+
+            if (trigger is Trigger.Hit or Trigger.Kill or Trigger.Block) Add("ADD_PLAYER_POISON_" + suffix, Gain.SelfPoison);
+        }
+
+        return targets;
+    }
+
+    private static readonly Dictionary<string, Target> PassiveTargets = new(StringComparer.Ordinal)
+    {
+        { "MULT_RUNSPEED", Flat(RunSpeedMult) },
+        { "ADD_RUNSPEED", Flat(RunSpeedAdd) },
+        { "MULT_FALL_DAMAGE_REDUCT", Flat(FallReduction) },
+        { "ON_FALL_NO_DEATH", Flat(NoFallDeath) },
+        { "MULT_PARRY_DURATION", Flat(ParryDuration) },
+        { "ADD_HP_REGEN", Flat(HealthRegen) },
+        { "ADD_MP_REGEN", Flat(FocusRegen) },
+        { "ADD_SP_REGEN", Flat(StaminaRegen) },
+        { "MULT_THORNS_BLOCK", Flat(ThornsBlock) },
+        { "MULT_THORNS_GETHIT", Flat(ThornsGetHit) },
         { "ADD_MAX_HP", Flat(13) },
         { "ADD_MAX_MP", Flat(14) },
         { "ADD_MAX_SP", Flat(15) },
@@ -78,6 +157,9 @@ public sealed class ItemBonusRules
         { "MULT_SALT_SAVE", Percent(32) },
     };
 
+    // Declared after the table it copies, as static fields initialize in order.
+    private static readonly Dictionary<string, Target> Targets = BuildTargets();
+
     private readonly struct Bonus
     {
         public readonly Target Target;
@@ -91,6 +173,8 @@ public sealed class ItemBonusRules
     }
 
     private readonly Dictionary<string, List<Bonus>> _items = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly HashSet<int> _used = new();
 
     public List<string> Errors { get; } = new();
 
@@ -124,6 +208,7 @@ public sealed class ItemBonusRules
                     var unsupported = BoostExpressions.Unsupported(node);
                     if (unsupported != null) throw new Exception("unsupported keyword '" + unsupported + "'");
                     list.Add(new Bonus(target, node));
+                    rules._used.UnionWith(target.Fields);
                 }
                 catch (Exception ex)
                 {
@@ -135,6 +220,19 @@ public sealed class ItemBonusRules
         }
 
         return rules;
+    }
+
+    /// <summary>False when no item has a bonus for this field, so the caller can skip the work.</summary>
+    public bool Uses(int field) => _used.Contains(field);
+
+    public bool UsesAny(Trigger trigger)
+    {
+        for (var gain = 0; gain < GainCount; gain++)
+        {
+            if (_used.Contains(Field(trigger, (Gain)gain))) return true;
+        }
+
+        return false;
     }
 
     /// <summary>What the named items add to one field, in the units of the game's stat.</summary>

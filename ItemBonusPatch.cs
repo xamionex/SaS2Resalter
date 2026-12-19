@@ -27,11 +27,11 @@ public static class ItemBonusPatch
 
     private static bool _failed;
 
-    private static float Bonus(Player player, int field)
+    internal static float Bonus(Player player, int field)
     {
         var rules = RuleStore.ItemBonuses;
         var equipment = player?.equipment;
-        if (rules == null || equipment == null) return 0f;
+        if (rules == null || !rules.Uses(field) || equipment == null) return 0f;
         try
         {
             var names = _names ??= new List<string>();

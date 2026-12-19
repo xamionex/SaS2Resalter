@@ -1,15 +1,17 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using ProjectMage.character;
+using ProjectMage.player;
 
 namespace SaS2Resalter;
 
 /// <summary>
 /// Stamina regen, run speed, parry window and fall damage. The game shares this code with
-/// monsters, so only player characters read the character sheet.
+/// monsters, so only player characters read the character sheet and item bonuses.
 /// </summary>
 [HarmonyPatch]
 public static class PlayerMovementPatch
@@ -21,8 +23,35 @@ public static class PlayerMovementPatch
 
     private static float Regen(Character c) => Player(c, "stamina.Regen", 35f);
     private static float FallThreshold(Character c) => Player(c, "fallDamage.fall_Threshold", 800f);
-    private static float FallDivisor(Character c) => Player(c, "fallDamage.fall_Divisor", 3000f);
-    private static float RunSpeed(float speed, Character c) => Player(c, "mobility.RunSpeed_BaseSpeed", speed);
+
+    private static float Item(Character c, int field)
+    {
+        return c != null && c.playerIdx > -1 && RuleStore.ItemBonuses != null
+            ? ItemBonusPatch.Bonus(PlayerMgr.player[c.playerIdx], field)
+            : 0f;
+    }
+
+    // The game deals (height - threshold) / divisor of max health, so a larger divisor means less damage.
+    private static float FallDivisor(Character c)
+    {
+        var divisor = Player(c, "fallDamage.fall_Divisor", 3000f);
+        var reduction = Item(c, ItemBonusRules.FallReduction);
+        if (reduction != 0f) divisor /= Math.Max(0.000001f, 1f - reduction);
+        if (Item(c, ItemBonusRules.NoFallDeath) <= 0f) return divisor;
+
+        // Raise the divisor far enough that the fall leaves at least one health.
+        var height = c.loc.Y - c.update.lastGroundedY - FallThreshold(c);
+        var spare = Math.Max(c.hp - 1f, 0.001f);
+        return height > 0f ? Math.Max(divisor, height * c.stats.GetMaxHP() / spare) : divisor;
+    }
+
+    private static float RunSpeed(float speed, Character c)
+    {
+        speed = Player(c, "mobility.RunSpeed_BaseSpeed", speed);
+        var add = Item(c, ItemBonusRules.RunSpeedAdd);
+        var mult = Item(c, ItemBonusRules.RunSpeedMult);
+        return add == 0f && mult == 0f ? speed : Math.Max(0f, (speed + add) * (1f + mult));
+    }
 
     private static MethodInfo Getter(string name) => AccessTools.Method(typeof(PlayerMovementPatch), name);
 
@@ -58,7 +87,9 @@ public static class PlayerMovementPatch
     // ReSharper disable once InconsistentNaming
     private static void ParryPostfix(CharUpdate __instance, Character ___character)
     {
-        __instance.parryFrame = Player(___character, "parry.Parry_Window", __instance.parryFrame);
+        var window = Player(___character, "parry.Parry_Window", __instance.parryFrame);
+        var bonus = Item(___character, ItemBonusRules.ParryDuration);
+        __instance.parryFrame = bonus == 0f ? window : Math.Max(0f, window * (1f + bonus));
     }
 
     [HarmonyPatch]
