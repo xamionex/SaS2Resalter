@@ -45,11 +45,10 @@ invalid file keeps the previous valid data. The schemas are in the editor's `doc
 - `rules/letterscaling.json`: stat scaling letter thresholds.
 - `rules/lootupgrades.json`: upgrade material and count per item and level (+0 to +10).
 - `rules/weaponclasses.json`: stamina cost and poise damage per weapon subtype.
-- `rules/charactersheet.json`: player base stats, softcap, stamina regen, run speed, parry
-  window, death losses, sell ratio and fall damage.
-- `rules/globals.json`: armor defense divisor and status effect damage, duration, buildup and
-  threshold ratios.
-- `skilltree_ext.json`: `max_level` of stat skill nodes.
+- `rules/charactersheet.json`: player base stats, softcap, stamina regen and dodge, sprint and block costs, run speed, roll weight thresholds, parry window, death losses, sell ratio, fall damage and bonuses every character has.
+- `rules/globals.json`: armor defense divisor, enemy poise reset, poise recovery and knockback, and status effect damage, duration, buildup and threshold ratios.
+- `item_ext.json`: item bonuses, including event and consumable timed bonuses, and `fields.shoots`.
+- `skilltree_ext.json`: `max_level` of stat skill nodes and rank bonuses.
 - `spell_defs.json` entries named after a consumable run their script when the item is used.
 - `expression` entries in `charm_boosts.json` and `artifact_boosts.json`: boost values computed
   from player level, stats, current pools, silver and experience.
