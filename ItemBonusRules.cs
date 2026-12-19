@@ -24,6 +24,7 @@ public sealed class ItemBonusRules
     public const int StaminaRegen = 46;
     public const int ThornsBlock = 47;
     public const int ThornsGetHit = 48;
+    public const int AttackSlide = 49;
     private const int TriggerBase = 50;
     private const int GainCount = 10;
 
@@ -153,6 +154,7 @@ public sealed class ItemBonusRules
         { "MULT_RUNIC_ATK_DAM", Percent(34) },
         { "MULT_ALCHEMY_DAM", Percent(33) },
         { "MULT_ATK_SPEED", Percent(1) },
+        { "MULT_ATK_SLIDE", Flat(AttackSlide) },
         { "MULT_STAGGER_ATK", Percent(2) },
         { "MULT_STAM_COST", new Target(-100f, 3) },
         { "MULT_DAM_VS_MAGES", Percent(4) },
