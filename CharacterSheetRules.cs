@@ -44,6 +44,7 @@ public sealed class CharacterSheetRules
         { "deathRespawn.Death_XPLossRatio", Ratio },
         { "deathRespawn.Death_SilverLossRatio", Ratio },
         { "shop.SellRatio", Any },
+        { "levelRules.MaxLevel", new Range(1f, 999f) },
         { "fallDamage.fall_Threshold", Any },
         { "fallDamage.fall_Divisor", Positive }
     };
