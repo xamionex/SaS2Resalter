@@ -14,6 +14,7 @@
     <Compile Include="../../Rule*.cs" Exclude="../../RuleStore.cs" />
     <Compile Include="../../*Rules.cs" />
     <Compile Include="../../BonusTable.cs" Link="BonusTable.cs" />
+    <Compile Include="../../ProjectileRules.cs" />
     <Compile Include="../../BoostExpressions.cs" Link="BoostExpressions.cs" />
     <Compile Include="../../ValueExpr.cs" Link="ValueExpr.cs" />
   </ItemGroup>

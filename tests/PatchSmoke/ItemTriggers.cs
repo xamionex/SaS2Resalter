@@ -11,6 +11,8 @@ internal static partial class Program
     {
         Patch(harmony, typeof(ItemTriggerPatch));
         Patch(harmony, typeof(ItemBuffs));
+        Patch(harmony, typeof(ProjectilePatch));
+        Patch(harmony, typeof(ProjectilePatch.SpriteScale));
         var catalog = LootCatalog.lootDef;
         var players = PlayerMgr.player;
         var helm = Blank<LootDef>();

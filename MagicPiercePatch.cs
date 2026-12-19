@@ -185,6 +185,12 @@ public static class MagicPiercePatch
         }
     }
 
+    /// <summary>The ranged weapon or recently used item a shot comes from, for the Shoots field.</summary>
+    internal static string ShotSource(Character c, int type)
+    {
+        return type == 17 ? EquippedRangedName(c) : LastUsedItemName(c);
+    }
+
     /// The item a character threw most recently (PlayerEquipment.UseItem).
     private static string LastUsedItemName(Character c)
     {
@@ -268,6 +274,9 @@ public static class MagicPiercePatch
     private static bool IsPiercing(Particle p)
     {
         if (p == null) return false;
+        // A projectile rule overrides the per item and per monster choice.
+        var mode = ProjectileRuntime.Pierce(p);
+        if (mode != PierceMode.FollowWeapon) return mode == PierceMode.Pierce;
         var owner = CharacterOf(p.owner);
         if (owner is not { exists: true }) return false;
         if (!Config.TryGetValue(SideOf(owner), out var enabled)) return false;

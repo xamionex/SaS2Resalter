@@ -44,6 +44,13 @@ namespace SaS2Resalter
             return null;
         }
 
+        public static GraphScriptDef GetGraphById(string scriptId)
+        {
+            if (string.IsNullOrEmpty(_root) || string.IsNullOrEmpty(scriptId)) return null;
+            RefreshIfChanged();
+            return _graphScripts.TryGetValue(scriptId, out var script) ? script : null;
+        }
+
         public static GraphScriptDef GetGraphScript(string lootName)
         {
             if (string.IsNullOrEmpty(_root) || string.IsNullOrEmpty(lootName)) return null;

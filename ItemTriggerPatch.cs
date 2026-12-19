@@ -109,19 +109,25 @@ public static class ItemTriggerPatch
     {
         if (!Alive(monster)) return;
         var share = Value(player, block is 1 or 2 ? ThornsBlock : ThornsGetHit);
-        var reflected = share * damage;
-        if (reflected <= 0f) return;
-        if (NetworkMgr.Instance.IsHost())
+        Strike(player, monster, share * damage);
+    }
+
+    /// <summary>Damage outside a weapon hit, applied by the machine that owns the target.</summary>
+    internal static void Strike(Character attacker, Character target, float damage)
+    {
+        if (damage <= 0f || !Alive(target)) return;
+        var host = NetworkMgr.Instance.IsHost();
+        if (target.playerIdx < 0 ? host : LocalPlayer(target))
         {
-            monster.lastHitBy = player.ID;
-            HitManager.DealDamage(monster, reflected);
-            HitManager.ProcessHit(player, monster, GameVector.Zero, 0, 0f, 0);
+            target.lastHitBy = attacker.ID;
+            HitManager.DealDamage(target, damage);
+            HitManager.ProcessHit(attacker, target, GameVector.Zero, 0, 0f, 0);
         }
-        else
+        else if (LocalPlayer(attacker))
         {
-            // The same message a joining player sends for a weapon hit, so the host applies the damage.
-            NetworkEvents.OnCharacterDamageByPlayer(monster, PlayerMgr.player[player.playerIdx].ID, monster.loc,
-                GameVector.Zero, reflected, 0f, 0, 0, 0);
+            // The same message the game sends for a weapon hit, so the target's machine applies the damage.
+            NetworkEvents.OnCharacterDamageByPlayer(target, PlayerMgr.player[attacker.playerIdx].ID, target.loc,
+                GameVector.Zero, damage, 0f, 0, 0, 0);
         }
     }
 

@@ -169,6 +169,11 @@ public sealed class ItemBonusRules
 
     public static bool TryTarget(string id, out Target target) => Targets.TryGetValue(id, out target);
 
+    private readonly Dictionary<string, string> _shots = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The custom projectile an item fires instead of its own, or null.</summary>
+    public string Shoots(string item) => item != null && _shots.TryGetValue(item, out var name) ? name : null;
+
     public BonusTable For(string item) => item != null && _items.TryGetValue(item, out var table) ? table : null;
 
     public bool Has(string item) => For(item) != null;
@@ -178,7 +183,10 @@ public sealed class ItemBonusRules
         var rules = new ItemBonusRules();
         foreach (var pair in RuleJson.RequireObject(data, "items"))
         {
-            var rows = MiniJson.AsArray(MiniJson.Field(MiniJson.AsObject(pair.Value), "affixes"));
+            var entry = MiniJson.AsObject(pair.Value);
+            var shot = MiniJson.Str(MiniJson.Field(MiniJson.AsObject(MiniJson.Field(entry, "fields")), "shoots"));
+            if (shot.Length > 0) rules._shots[pair.Key] = shot;
+            var rows = MiniJson.AsArray(MiniJson.Field(entry, "affixes"));
             var table = BonusTable.Parse(rows, pair.Key, rules.Errors);
             if (table.IsEmpty) continue;
             rules._items[pair.Key] = table;

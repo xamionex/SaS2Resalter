@@ -221,6 +221,9 @@ internal sealed class SaS2SpellHost : IScriptHost
                     Vector2 position = new Vector2((float)x, (float)y);
                     if (Math.Abs(position.X - _c.loc.X) < 1f && Math.Abs(position.Y - _c.loc.Y) < 1f)
                         position = _origin;
+                    // A custom projectile name brings its own kind and speed.
+                    if (ProjectileRuntime.Spawn(kind, _c.ID, position, dir))
+                        return Val.Bool(true);
                     int aux = ElementAux(ArgStr(args, 6));
                     int list = type == 67 ? (aux == 6 || aux == 18 ? 4 : 5) : 5;
                     ParticleManager.AddParticle(

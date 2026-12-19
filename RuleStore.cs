@@ -78,6 +78,10 @@ public static class RuleStore
         return parsed;
     }
 
+    private static readonly RuleSlot<ProjectileSet> ProjectileSlot = new(ProjectileSet.File, ProjectileSet.Parse);
+
+    public static ProjectileSet Projectiles => ProjectileSlot.Value;
+
     public static ItemBonusRules ItemBonuses => ItemBonusSlot.Value;
 
     private static ItemBonusRules ParseItemBonuses(System.Collections.Generic.Dictionary<string, object> data)
@@ -106,6 +110,7 @@ public static class RuleStore
         RankSlot.Refresh(Log);
         ConsumableSlot.Refresh(Log);
         ItemBonusSlot.Refresh(Log);
+        ProjectileSlot.Refresh(Log);
     }
 
     [HarmonyPatch(typeof(Game1), "Update", typeof(GameTime))]

@@ -57,6 +57,8 @@ invalid file keeps the previous valid data. The schemas are in the editor's `doc
 - `item_ext.json`: bonuses of armor, weapons, ranged weapons, talismans and artifacts, both passive stats and effects on hit, kill, parry, block and getting hit, plus regeneration, run speed, parry window and fall damage. They count while the item is worn, and for melee weapons only for the one in hand. Both players need the same loader version and preset in online co-op.
   Consumables with rows give them for a time after use, and `skilltree_ext.json` rank bonuses and `charactersheet.json` `charAffixes` take the same ids.
 
+- `rules/projectiles.json`: speed, gravity, lifetime, size, damage, element and pierce of the built in ranged and thrown projectiles, effects on hit and expiry, and custom projectiles with node graphs. A ranged weapon or throwable fires a custom one through `fields.shoots` in `item_ext.json`.
+
 ## Tests
 
 - `dotnet run` in `tests/RuleVectors` checks the sidecar parsers.

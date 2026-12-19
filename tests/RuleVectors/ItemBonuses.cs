@@ -52,6 +52,16 @@ internal static partial class Program
         context["lvl"] = 40;
         Check(potion.Duration(context) == 80f, "the longest row sets the duration");
         context["lvl"] = 10;
+        var shots = ProjectileSet.Parse(MiniJson.AsObject(MiniJson.Parse(
+            "{\"projectiles\":{\"player:arrow\":{\"side\":\"player\",\"particle\":17,\"flags\":0,\"damage\":2,\"element\":\"fire\",\"pierce\":\"pierce\",\"pierce_kept\":0.5}}," +
+            "\"custom\":{\"Frost Bolt\":{\"particle\":17,\"flags\":2}}}")));
+        Check(shots.Match(true, 17, 0) != null && shots.Match(true, 17, 2) == null && shots.Match(false, 17, 0) == null, "projectile match by side and kind");
+        Check(shots.FindCustom("frost_bolt") != null, "custom projectile names ignore punctuation");
+        var values = new[] { 10f, 0f, 6f, 0f, 0f, 0f };
+        ProjectileSet.ApplyDamage(values, shots.Match(true, 17, 0), 1);
+        Check(values[1] == 16f && values[0] == 0f && values[2] == 0f, "damage moves to the element and scales, halved on the second target");
+        var withShot = ItemBonusRules.Parse(MiniJson.AsObject(MiniJson.Parse("{\"items\":{\"bow\":{\"fields\":{\"shoots\":\"Frost Bolt\"}}}}")));
+        Check(withShot.Shoots("bow") == "Frost Bolt" && withShot.Shoots("other") == null, "shoots field");
         Check(ItemBonusRules.Apply(16, 30f, 90f) == 100f, "reduction cap");
         Check(ItemBonusRules.Apply(0, 0f, -500f) == -100f, "multiplier floor");
         Check(ItemBonusRules.Apply(18, 5f, -500f) == -495f && ItemBonusRules.Apply(16, 30f, 0f) == 30f, "flat and unchanged");
