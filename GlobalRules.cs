@@ -25,6 +25,9 @@ public sealed class GlobalRules
     private readonly Status[] _status = new Status[Groups.Length];
 
     public float ArmorDivisor { get; private set; } = VanillaArmorDivisor;
+    public float EnemyKnockback { get; private set; } = 1f;
+    public float EnemyPoiseReset { get; private set; } = 1f;
+    public float EnemyPoiseRegen { get; private set; } = 1f;
 
     public static GlobalRules Parse(Dictionary<string, object> data)
     {
@@ -32,6 +35,12 @@ public sealed class GlobalRules
         var rules = new GlobalRules();
         var divisor = RuleJson.Number(MiniJson.AsObject(MiniJson.Field(groups, "defenseRules")), "ArmorDefenseDivisor");
         if (divisor >= 1f) rules.ArmorDivisor = divisor.Value;
+        var stagger = MiniJson.AsObject(MiniJson.Field(groups, "staggerMonsterRules"));
+        rules.EnemyKnockback = RuleJson.Number(stagger, "Stagger_EnemyKnockbackRatio") ?? 1f;
+        // Poise of zero would break again on every hit, so the reset keeps a little.
+        var reset = RuleJson.Number(stagger, "Stagger_EnemyPoiseBreakResetRatio");
+        if (reset >= 0.05f) rules.EnemyPoiseReset = reset.Value;
+        rules.EnemyPoiseRegen = RuleJson.Number(stagger, "Stagger_EnemyPoiseRegenRatio") ?? 1f;
         for (var i = 0; i < Groups.Length; i++)
         {
             if (Groups[i] == null) continue;

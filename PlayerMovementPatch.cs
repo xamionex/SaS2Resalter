@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using ProjectMage.character;
+using ProjectMage.hit;
 using ProjectMage.player;
 
 namespace SaS2Resalter;
@@ -23,6 +24,16 @@ public static class PlayerMovementPatch
 
     private static float Regen(Character c) => Player(c, "stamina.Regen", 35f);
     private static float FallThreshold(Character c) => Player(c, "fallDamage.fall_Threshold", 800f);
+
+    // Vanilla reads these only for players, so they need no character check.
+    private static float RegenEquipFactor() => RuleStore.SheetValue("stamina.Regen_EquipFactor", 5f);
+    private static float DodgeCost() => RuleStore.SheetValue("stamina.Cost_DodgeRoll", 15f);
+    private static float SprintCost() => RuleStore.SheetValue("stamina.Cost_Sprint", 7.5f);
+    private static float BlockStamina() => RuleStore.SheetValue("blockRules.BlockStaggerStaminaMultiplier", 1.25f);
+    private static float RollFast() => RuleStore.SheetValue("mobility.Roll_Fast", 0.25f);
+    private static float RollNormal() => RuleStore.SheetValue("mobility.Roll_Normal", 0.5f);
+    private static float RollSlow() => RuleStore.SheetValue("mobility.Roll_Slow", 0.75f);
+    private static float RollClunky() => RuleStore.SheetValue("mobility.Roll_Clunky", 1f);
 
     private static float Item(Character c, int field)
     {
@@ -68,8 +79,47 @@ public static class PlayerMovementPatch
     [HarmonyTranspiler]
     private static IEnumerable<CodeInstruction> StaminaRegen(IEnumerable<CodeInstruction> code, MethodBase original)
     {
-        return ILPatch.Constant(code, 35f, 1, Getter(nameof(Regen)), original,
+        var result = ILPatch.Constant(code, 35f, 1, Getter(nameof(Regen)), original,
             () => LoadField(original, "character"));
+        return ILPatch.Constant(result, 5f, 1, Getter(nameof(RegenEquipFactor)), original);
+    }
+
+    [HarmonyPatch(typeof(CharUpdateAnim), "Update")]
+    [HarmonyTranspiler]
+    private static IEnumerable<CodeInstruction> Sprint(IEnumerable<CodeInstruction> code, MethodBase original)
+    {
+        return ILPatch.Constant(code, 7.5f, 1, Getter(nameof(SprintCost)), original);
+    }
+
+    [HarmonyPatch(typeof(HitManager), nameof(HitManager.ProcessBlock))]
+    [HarmonyTranspiler]
+    private static IEnumerable<CodeInstruction> Block(IEnumerable<CodeInstruction> code, MethodBase original)
+    {
+        return ILPatch.Constant(code, 1.25f, 2, Getter(nameof(BlockStamina)), original);
+    }
+
+    [HarmonyPatch(typeof(CharUpdateAnim), "ProcessGroundedInput")]
+    [HarmonyTranspiler]
+    private static IEnumerable<CodeInstruction> Dodge(IEnumerable<CodeInstruction> code, MethodBase original)
+    {
+        var result = ILPatch.Constant(code, 15f, 1, Getter(nameof(DodgeCost)), original);
+        // Each weight class threshold is the last number before the roll animation it picks.
+        foreach (var pair in new Dictionary<string, string>
+            { { "lroll", nameof(RollFast) }, { "roll", nameof(RollNormal) }, { "mroll", nameof(RollSlow) }, { "froll", nameof(RollClunky) } })
+        {
+            var name = result.FindIndex(i => i.opcode == OpCodes.Ldstr && pair.Key.Equals(i.operand));
+            var number = name < 0 ? -1 : result.FindLastIndex(name, i => i.opcode == OpCodes.Ldc_R4);
+            if (number < 0 || name - number > 8)
+            {
+                RuleStore.Log?.Invoke("[Rules] Roll threshold for " + pair.Key + " not found. Keeping vanilla.");
+                continue;
+            }
+
+            result[number].opcode = OpCodes.Call;
+            result[number].operand = Getter(pair.Value);
+        }
+
+        return result;
     }
 
     [HarmonyPatch(typeof(CharMovement), "Land")]
