@@ -110,7 +110,7 @@ internal static class ProjectileRuntime
         Spawning = entry;
         try
         {
-            var kind = entry.Flags ?? 0;
+            var kind = entry.SpawnFlags;
             ParticleManager.AddParticle(list, entry.Particle, location, traj, 1f, 0f, 0, kind, owner);
             // Other players see the shot, while its damage is resolved here.
             NetworkEvents.OnAddParticle(list, entry.Particle, location, traj, 1f, 0f, 0, kind, owner);
@@ -278,7 +278,7 @@ public static class ProjectilePatch
                 var factor = speed > 0f ? shot.BaseSpeed / 1600f : 0f;
                 traj = new Vector2(traj.X * factor, traj.Y * factor);
                 type = shot.Particle;
-                aux = shot.Flags ?? 0;
+                aux = shot.SpawnFlags;
                 entry = shot;
             }
         }
