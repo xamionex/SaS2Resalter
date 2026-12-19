@@ -55,6 +55,7 @@ invalid file keeps the previous valid data. The schemas are in the editor's `doc
   from player level, stats, current pools, silver and experience.
 - `rules/texturelist.json`: entries with a `sprite_reference` become new game texture names.
 - `item_ext.json`: bonuses of armor, weapons, ranged weapons, talismans and artifacts, both passive stats and effects on hit, kill, parry, block and getting hit, plus regeneration, run speed, parry window and fall damage. They count while the item is worn, and for melee weapons only for the one in hand. Both players need the same loader version and preset in online co-op.
+  Consumables with rows give them for a time after use, and `skilltree_ext.json` rank bonuses and `charactersheet.json` `charAffixes` take the same ids.
 
 ## Tests
 

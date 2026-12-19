@@ -26,7 +26,7 @@ public static class PlayerMovementPatch
 
     private static float Item(Character c, int field)
     {
-        return c != null && c.playerIdx > -1 && RuleStore.ItemBonuses != null
+        return c != null && c.playerIdx > -1 && ItemBonusPatch.Enabled
             ? ItemBonusPatch.Bonus(PlayerMgr.player[c.playerIdx], field)
             : 0f;
     }

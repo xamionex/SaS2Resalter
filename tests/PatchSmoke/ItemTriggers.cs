@@ -1,3 +1,4 @@
+using Chronicler.skilltree;
 using HarmonyLib;
 using LootHero.loot;
 using ProjectMage.character;
@@ -9,6 +10,7 @@ internal static partial class Program
     private static void ItemTriggerCases(Harmony harmony)
     {
         Patch(harmony, typeof(ItemTriggerPatch));
+        Patch(harmony, typeof(ItemBuffs));
         var catalog = LootCatalog.lootDef;
         var players = PlayerMgr.player;
         var helm = Blank<LootDef>();
@@ -53,7 +55,38 @@ internal static partial class Program
         monster.iteration = 3;
         Kill();
         Check(stats.xp == 10, "another machine's player is left alone");
+        player.isLocal = true;
         Delete("item_ext.json");
+
+        // A used consumable counts while its timer runs, then stops.
+        Write("item_ext.json",
+            "{\"schema_version\":1,\"items\":{\"tonic\":{\"affixes\":[{\"eid\":\"ADD_SALT_KILL\",\"value\":\"100\"}]}}}");
+        ItemBuffs.Start(player, "tonic", 2f);
+        monster.iteration = 4;
+        Kill();
+        Check(stats.xp == 110, "a running buff counts " + stats.xp);
+        ItemBuffs.Tick(player, true, 3f);
+        monster.iteration = 5;
+        Kill();
+        Check(stats.xp == 110, "an ended buff does not " + stats.xp);
+        Delete("item_ext.json");
+
+        // Character and skill tree bonuses count without any item file.
+        Write("rules/charactersheet.json",
+            "{\"schema_version\":1,\"groups\":{\"charAffixes\":[{\"eid\":\"ADD_SALT_KILL\",\"value\":\"1\"}]}}");
+        var nodes = SkillTree.nodes;
+        var node = Blank<SkillNode>();
+        node.name = "str";
+        SkillTree.nodes = new[] { node };
+        stats.treeUnlocks = new[] { 2 };
+        Write("skilltree_ext.json",
+            "{\"schema_version\":1,\"nodes\":{\"str\":{\"affixes\":[{\"rank\":2,\"eid\":\"ADD_SALT_KILL\",\"value\":\"20\"}]}}}");
+        monster.iteration = 6;
+        Kill();
+        Check(stats.xp == 131, "character and skill bonuses " + stats.xp);
+        Delete("skilltree_ext.json");
+        Delete("rules/charactersheet.json");
+        SkillTree.nodes = nodes;
         PlayerMgr.player = players;
         LootCatalog.lootDef = catalog;
     }

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace SaS2Resalter;
 
-/// <summary>Player constants from rules/charactersheet.json, keyed "group.field".</summary>
+/// <summary>Player constants from rules/charactersheet.json, keyed "group.field", and the bonuses every character has.</summary>
 public sealed class CharacterSheetRules
 {
     private readonly struct Range
@@ -42,6 +42,11 @@ public sealed class CharacterSheetRules
 
     private readonly Dictionary<string, float> _values = new();
 
+    /// <summary>Bonuses of the charAffixes list.</summary>
+    public BonusTable Bonuses { get; private set; }
+
+    public List<string> Errors { get; } = new();
+
     public static CharacterSheetRules Parse(Dictionary<string, object> data)
     {
         var groups = RuleJson.RequireObject(data, "groups");
@@ -53,6 +58,8 @@ public sealed class CharacterSheetRules
             var value = RuleJson.Number(group, pair.Key.Substring(dot + 1));
             if (value >= pair.Value.Min && value <= pair.Value.Max) rules._values[pair.Key] = value.Value;
         }
+        var affixes = MiniJson.AsArray(MiniJson.Field(groups, "charAffixes"));
+        rules.Bonuses = BonusTable.Parse(affixes, "charAffixes", rules.Errors);
         return rules;
     }
 

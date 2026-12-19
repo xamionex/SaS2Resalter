@@ -22,7 +22,7 @@ public static class RuleStore
 
     private static readonly RuleSlot<WeaponClassRules> WeaponSlot = new("rules/weaponclasses.json", WeaponClassRules.Parse);
 
-    private static readonly RuleSlot<CharacterSheetRules> SheetSlot = new("rules/charactersheet.json", CharacterSheetRules.Parse);
+    private static readonly RuleSlot<CharacterSheetRules> SheetSlot = new("rules/charactersheet.json", ParseSheet);
 
     private static readonly RuleSlot<GlobalRules> GlobalSlot = new("rules/globals.json", GlobalRules.Parse);
 
@@ -31,7 +31,7 @@ public static class RuleStore
 
     private static readonly RuleSlot<CustomTextureRules> TextureSlot = new("rules/texturelist.json", CustomTextureRules.Parse);
 
-    private static readonly RuleSlot<SkillRankRules> RankSlot = new("skilltree_ext.json", SkillRankRules.Parse);
+    private static readonly RuleSlot<SkillRankRules> RankSlot = new("skilltree_ext.json", ParseSkills);
 
     private static readonly RuleSlot<ConsumableScriptRules> ConsumableSlot = new("spell_defs.json", ConsumableScriptRules.Parse);
 
@@ -61,6 +61,20 @@ public static class RuleStore
     {
         var parsed = BoostExpressions.Parse(data);
         foreach (var error in parsed.Errors) Log?.Invoke("[Rules] " + error + " (keeping vanilla)");
+        return parsed;
+    }
+
+    private static CharacterSheetRules ParseSheet(System.Collections.Generic.Dictionary<string, object> data)
+    {
+        var parsed = CharacterSheetRules.Parse(data);
+        foreach (var error in parsed.Errors) Log?.Invoke("[Rules] " + error + " (ignored)");
+        return parsed;
+    }
+
+    private static SkillRankRules ParseSkills(System.Collections.Generic.Dictionary<string, object> data)
+    {
+        var parsed = SkillRankRules.Parse(data);
+        foreach (var error in parsed.Errors) Log?.Invoke("[Rules] " + error + " (ignored)");
         return parsed;
     }
 
@@ -99,6 +113,7 @@ public static class RuleStore
     private static void Game1UpdatePostfix()
     {
         if (GameState.state == StateGame) return;
+        ItemBuffs.Clear();
         var now = Environment.TickCount;
         if (unchecked(now - _lastCheck) < CheckIntervalMs) return;
         _lastCheck = now;

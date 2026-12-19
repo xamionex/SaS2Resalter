@@ -26,7 +26,32 @@ internal static partial class Program
         Check(triggers.Errors.Count == 0, "trigger ids are known");
         Check(triggers.Total(ring, ItemBonusRules.Field(ItemBonusRules.Trigger.Kill, ItemBonusRules.Gain.Health), context) == 3f, "kill heal");
         Check(triggers.Total(ring, ItemBonusRules.Field(ItemBonusRules.Trigger.Hit, ItemBonusRules.Gain.StaminaPercent), context) == 0.5f, "hit percent");
-        Check(triggers.UsesAny(ItemBonusRules.Trigger.GetHit) && triggers.UsesAny(ItemBonusRules.Trigger.Parry) && !triggers.UsesAny(ItemBonusRules.Trigger.Block), "used triggers");
+        Check(triggers.Uses(ItemBonusRules.Field(ItemBonusRules.Trigger.GetHit, ItemBonusRules.Gain.EnemyPoison)) &&
+            triggers.Uses(ItemBonusRules.Field(ItemBonusRules.Trigger.Parry, ItemBonusRules.Gain.Silver)) &&
+            !triggers.Uses(ItemBonusRules.Field(ItemBonusRules.Trigger.Block, ItemBonusRules.Gain.Health)), "used triggers");
+        var sheet = CharacterSheetRules.Parse(MiniJson.AsObject(MiniJson.Parse(
+            "{\"groups\":{\"charAffixes\":[{\"eid\":\"ADD_MAX_HP\",\"value\":\"4\"},{\"eid\":\"NONE\",\"value\":\"0\"}]}}")));
+        var total = 0.0;
+        sheet.Bonuses.Sum(13, context, ref total);
+        Check(total == 4.0 && sheet.Errors.Count == 0, "character bonuses");
+        var skills = SkillRankRules.Parse(MiniJson.AsObject(MiniJson.Parse(
+            "{\"nodes\":{\"str\":{\"affixes\":[{\"rank\":2,\"eid\":\"ADD_MAX_HP\",\"value\":\"10\"},{\"rank\":1,\"eid\":\"ADD_MAX_HP\",\"value\":\"1\"}]}," +
+            "\"str@7\":{\"max_level\":8,\"affixes\":[{\"eid\":\"ADD_MAX_HP\",\"value\":\"100\"}]}}}")));
+        double Skill(int index, int rank)
+        {
+            var sum = 0.0;
+            skills.Sum("str", index, rank, 13, context, ref sum);
+            return sum;
+        }
+
+        Check(Skill(3, 0) == 0.0 && Skill(3, 1) == 1.0 && Skill(3, 2) == 11.0, "rows start at their rank");
+        Check(Skill(7, 1) == 100.0 && skills.Max("str", 7) == 8, "an indexed node entry wins");
+        var potion = BonusTable.Parse(MiniJson.AsArray(MiniJson.Parse(
+            "[{\"eid\":\"ADD_MAX_HP\",\"value\":\"1\",\"duration\":\"lvl * 2\"},{\"eid\":\"ADD_MAX_MP\",\"value\":\"1\",\"duration\":\"0\"}]")), "p", new List<string>());
+        Check(potion.Duration(context) == BonusTable.DefaultDuration, "a row without a duration lasts the default");
+        context["lvl"] = 40;
+        Check(potion.Duration(context) == 80f, "the longest row sets the duration");
+        context["lvl"] = 10;
         Check(ItemBonusRules.Apply(16, 30f, 90f) == 100f, "reduction cap");
         Check(ItemBonusRules.Apply(0, 0f, -500f) == -100f, "multiplier floor");
         Check(ItemBonusRules.Apply(18, 5f, -500f) == -495f && ItemBonusRules.Apply(16, 30f, 0f) == 30f, "flat and unchanged");

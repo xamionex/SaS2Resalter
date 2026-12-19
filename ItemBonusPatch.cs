@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using Chronicler.skilltree;
 using HarmonyLib;
 using LootHero.loot;
 using ProjectMage.player;
 
 namespace SaS2Resalter;
 
-/// <summary>Adds the passive item_ext.json bonuses of the worn items and the weapon in hand to the player's stats.</summary>
+/// <summary>Adds the bonuses of worn items, the weapon in hand, used consumables, skill ranks and the character to the player's stats.</summary>
 [HarmonyPatch]
 public static class ItemBonusPatch
 {
@@ -27,26 +28,61 @@ public static class ItemBonusPatch
 
     private static bool _failed;
 
+    /// <summary>False without any rules, so hooks can return at once.</summary>
+    internal static bool Enabled =>
+        RuleStore.ItemBonuses != null || RuleStore.Sheet?.Bonuses?.IsEmpty == false || RuleStore.SkillRanks != null;
+
+    internal static bool Uses(int field) =>
+        RuleStore.ItemBonuses?.Uses(field) == true || RuleStore.Sheet?.Bonuses?.Uses(field) == true ||
+        RuleStore.SkillRanks?.Uses(field) == true;
+
     internal static float Bonus(Player player, int field)
     {
-        var rules = RuleStore.ItemBonuses;
-        var equipment = player?.equipment;
-        if (rules == null || !rules.Uses(field) || equipment == null) return 0f;
+        if (player?.stats == null || !Uses(field)) return 0f;
         try
         {
-            var names = _names ??= new List<string>();
-            names.Clear();
-            foreach (var slot in WornSlots) Add(rules, names, Worn(equipment, slot));
-            Add(rules, names, Worn(equipment, WeaponSlot(equipment)));
-            if (names.Count == 0) return 0f;
             var context = BoostContext.For(player);
-            return context == null ? 0f : rules.Total(names, field, context);
+            if (context == null) return 0f;
+            var total = 0.0;
+            Worn(player, field, context, ref total);
+            ItemBuffs.Sum(player, field, context, ref total);
+            RuleStore.Sheet?.Bonuses?.Sum(field, context, ref total);
+            Skills(player.stats, field, context, ref total);
+            return BonusTable.Clamp(total);
         }
         catch (Exception ex)
         {
             if (!_failed) RuleStore.Log?.Invoke("[ItemBonus] " + ex);
             _failed = true;
             return 0f;
+        }
+    }
+
+    private static void Worn(Player player, int field, IDictionary<string, double> context, ref double total)
+    {
+        var rules = RuleStore.ItemBonuses;
+        var equipment = player.equipment;
+        if (rules == null || !rules.Uses(field) || equipment?.equippedItem == null) return;
+        var names = _names ??= new List<string>();
+        names.Clear();
+        foreach (var slot in WornSlots) Add(rules, names, Worn(equipment, slot));
+        Add(rules, names, Worn(equipment, WeaponSlot(equipment)));
+        total += rules.Total(names, field, context);
+    }
+
+    private static void Skills(PlayerStats stats, int field, IDictionary<string, double> context, ref double total)
+    {
+        var rules = RuleStore.SkillRanks;
+        var unlocks = stats.treeUnlocks;
+        var nodes = SkillTree.nodes;
+        if (rules == null || !rules.Uses(field) || unlocks == null || nodes == null) return;
+        var count = Math.Min(nodes.Length, unlocks.Length);
+        for (var i = 0; i < count; i++)
+        {
+            var rank = unlocks[i];
+            // A class start node counts as rank one without being bought.
+            if (rank <= 0 && stats.classUnlocks != null && Array.IndexOf(stats.classUnlocks, i) >= 0) rank = 1;
+            if (rank > 0 && nodes[i] != null) rules.Sum(nodes[i].name, nodes[i].ID, rank, field, context, ref total);
         }
     }
 
@@ -72,7 +108,7 @@ public static class ItemBonusPatch
     // ReSharper disable once InconsistentNaming
     private static void ArtifactVal(PlayerEquipment __instance, int field, ref float __result)
     {
-        if (RuleStore.ItemBonuses == null) return;
+        if (!Enabled) return;
         __result = ItemBonusRules.Apply(field, __result, Bonus(PlayerRef(__instance), field));
     }
 
@@ -99,14 +135,14 @@ public static class ItemBonusPatch
     // ReSharper disable once InconsistentNaming
     private static void CarryCapacity(PlayerStats __instance, ref float __result)
     {
-        if (RuleStore.ItemBonuses == null) return;
+        if (!Enabled) return;
         var bonus = Bonus(StatsPlayerRef(__instance), ItemBonusRules.EquipLoad);
         if (bonus != 0f) __result = Math.Max(1f, __result + bonus);
     }
 
     private static void Multiply(PlayerStats stats, int field, ref float result)
     {
-        if (RuleStore.ItemBonuses == null) return;
+        if (!Enabled) return;
         var bonus = Bonus(StatsPlayerRef(stats), field);
         if (bonus != 0f) result = Math.Max(1f, result * (1f + bonus));
     }

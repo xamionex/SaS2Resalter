@@ -90,7 +90,17 @@ public static class ConsumableScriptPatch
     private static Use Find(Character c)
     {
         var rules = RuleStore.Consumables;
-        if (rules == null || c == null || c.playerIdx < 0) return null;
+        if (rules == null) return null;
+        var use = Held(c);
+        if (use == null) return null;
+        use.Binding = rules.For(use.Def.name);
+        return use.Binding == null ? null : use;
+    }
+
+    /// <summary>The consumable being used, or null when there is none.</summary>
+    internal static Use Held(Character c)
+    {
+        if (c == null || c.playerIdx < 0) return null;
         var player = PlayerMgr.player[c.playerIdx];
         var equipment = player.equipment;
         var slot = equipment.useItemIdx;
@@ -99,12 +109,11 @@ public static class ConsumableScriptPatch
         if (slot < 0 || slot >= equipment.invItem.Count) return null;
         var def = LootCatalog.lootDef[equipment.invItem[slot].lootIdx];
         if (def.type != TypeConsumable || equipment.invItem[slot].count < 1) return null;
-        var binding = rules.For(def.name);
-        return binding == null ? null : new Use { Equipment = equipment, Def = def, Slot = slot, Binding = binding };
+        return new Use { Equipment = equipment, Def = def, Slot = slot };
     }
 
     /// <summary>Slot that pays the use cost, -1 when free, -2 when it cannot be paid.</summary>
-    private static int CostSlot(Use use)
+    internal static int CostSlot(Use use)
     {
         if (!use.Def.lootField[FieldHasUseCost].bData) return -1;
         var slot = use.Equipment.equippedItem[UseCostSlot];

@@ -55,7 +55,7 @@ public sealed class ItemBonusRules
 
     public const int FieldCount = TriggerBase + 5 * GainCount;
 
-    private readonly struct Target
+    public readonly struct Target
     {
         public readonly float Scale;
         public readonly int[] Fields;
@@ -160,63 +160,32 @@ public sealed class ItemBonusRules
     // Declared after the table it copies, as static fields initialize in order.
     private static readonly Dictionary<string, Target> Targets = BuildTargets();
 
-    private readonly struct Bonus
-    {
-        public readonly Target Target;
-        public readonly ValueExpr.Node Expression;
-
-        public Bonus(Target target, ValueExpr.Node expression)
-        {
-            Target = target;
-            Expression = expression;
-        }
-    }
-
-    private readonly Dictionary<string, List<Bonus>> _items = new(StringComparer.OrdinalIgnoreCase);
-
+    private readonly Dictionary<string, BonusTable> _items = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<int> _used = new();
 
     public List<string> Errors { get; } = new();
 
     public static IEnumerable<string> KnownIds => Targets.Keys;
 
-    public bool Has(string item) => item != null && _items.ContainsKey(item);
+    public static bool TryTarget(string id, out Target target) => Targets.TryGetValue(id, out target);
+
+    public BonusTable For(string item) => item != null && _items.TryGetValue(item, out var table) ? table : null;
+
+    public bool Has(string item) => For(item) != null;
 
     public static ItemBonusRules Parse(Dictionary<string, object> data)
     {
         var rules = new ItemBonusRules();
         foreach (var pair in RuleJson.RequireObject(data, "items"))
         {
-            var affixes = MiniJson.AsArray(MiniJson.Field(MiniJson.AsObject(pair.Value), "affixes"));
-            if (affixes == null) continue;
-            var list = new List<Bonus>();
-            foreach (var row in affixes)
+            var rows = MiniJson.AsArray(MiniJson.Field(MiniJson.AsObject(pair.Value), "affixes"));
+            var table = BonusTable.Parse(rows, pair.Key, rules.Errors);
+            if (table.IsEmpty) continue;
+            rules._items[pair.Key] = table;
+            for (var field = 0; field < FieldCount; field++)
             {
-                var affix = MiniJson.AsObject(row);
-                var id = MiniJson.Str(MiniJson.Field(affix, "eid")).Trim().ToUpperInvariant();
-                if (id.Length == 0 || id == "NONE") continue;
-                if (!Targets.TryGetValue(id, out var target))
-                {
-                    rules.Errors.Add(pair.Key + ": " + id + " is not supported on this game");
-                    continue;
-                }
-
-                var text = MiniJson.Str(MiniJson.Field(affix, "value"));
-                try
-                {
-                    var node = ValueExpr.Parse(text);
-                    var unsupported = BoostExpressions.Unsupported(node);
-                    if (unsupported != null) throw new Exception("unsupported keyword '" + unsupported + "'");
-                    list.Add(new Bonus(target, node));
-                    rules._used.UnionWith(target.Fields);
-                }
-                catch (Exception ex)
-                {
-                    rules.Errors.Add(pair.Key + ": " + id + " value '" + text + "': " + ex.Message);
-                }
+                if (table.Uses(field)) rules._used.Add(field);
             }
-
-            if (list.Count > 0) rules._items[pair.Key] = list;
         }
 
         return rules;
@@ -225,39 +194,12 @@ public sealed class ItemBonusRules
     /// <summary>False when no item has a bonus for this field, so the caller can skip the work.</summary>
     public bool Uses(int field) => _used.Contains(field);
 
-    public bool UsesAny(Trigger trigger)
-    {
-        for (var gain = 0; gain < GainCount; gain++)
-        {
-            if (_used.Contains(Field(trigger, (Gain)gain))) return true;
-        }
-
-        return false;
-    }
-
     /// <summary>What the named items add to one field, in the units of the game's stat.</summary>
     public float Total(List<string> items, int field, IDictionary<string, double> context)
     {
         var total = 0.0;
-        foreach (var name in items)
-        {
-            if (!_items.TryGetValue(name, out var bonuses)) continue;
-            foreach (var bonus in bonuses)
-            {
-                if (Array.IndexOf(bonus.Target.Fields, field) < 0) continue;
-                try
-                {
-                    var value = ValueExpr.Evaluate(bonus.Expression, context);
-                    if (!double.IsNaN(value) && !double.IsInfinity(value)) total += value * bonus.Target.Scale;
-                }
-                catch (Exception)
-                {
-                    // An expression that fails for this player adds nothing.
-                }
-            }
-        }
-
-        return (float)Math.Max(-100000.0, Math.Min(total, 100000.0));
+        foreach (var name in items) For(name)?.Sum(field, context, ref total);
+        return BonusTable.Clamp(total);
     }
 
     /// <summary>Adds a bonus to a game stat without letting reductions pass 100 percent or multipliers drop below zero.</summary>

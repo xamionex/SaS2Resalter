@@ -24,6 +24,8 @@ public static class ItemTriggerPatch
     // The spawn each monster was last rewarded for, as the game reuses character objects.
     private static readonly ConditionalWeakTable<Character, StrongBox<int>> Rewarded = new();
 
+    private static readonly Gain[] Gains = (Gain[])Enum.GetValues(typeof(Gain));
+
     private static bool Alive(Character c) => c != null && c.dyingFrame <= 0f && c.hp > 0f;
 
     private static bool LocalPlayer(Character c) => c != null && c.playerIdx > -1 && PlayerMgr.player[c.playerIdx].isLocal;
@@ -42,10 +44,19 @@ public static class ItemTriggerPatch
         NetworkEvents.OnSetBuff(c.ID, 4, amount, 1f, amount, -1, 0f);
     }
 
+    private static bool UsesAny(Trigger trigger)
+    {
+        foreach (Gain gain in Gains)
+        {
+            if (ItemBonusPatch.Uses(Field(trigger, gain))) return true;
+        }
+
+        return false;
+    }
+
     private static void Grant(Character c, Trigger trigger, float damage, Character other)
     {
-        var rules = RuleStore.ItemBonuses;
-        if (rules == null || !rules.UsesAny(trigger) || !LocalPlayer(c) || !Alive(c)) return;
+        if (!UsesAny(trigger) || !LocalPlayer(c) || !Alive(c)) return;
         float Get(Gain gain) => Value(c, Field(trigger, gain));
 
         var health = Get(Gain.Health) + Get(Gain.HealthPercent) * damage;
@@ -70,7 +81,7 @@ public static class ItemTriggerPatch
     [HarmonyPrefix]
     private static void DamageStart()
     {
-        _measuring = RuleStore.ItemBonuses != null;
+        _measuring = ItemBonusPatch.Enabled;
         _damage = 0f;
     }
 
@@ -151,8 +162,7 @@ public static class ItemTriggerPatch
     [HarmonyPrefix]
     private static void DeathAnnounced(Character character, ref Character killer)
     {
-        var rules = RuleStore.ItemBonuses;
-        if (rules == null || !rules.UsesAny(Trigger.Kill)) return;
+        if (!UsesAny(Trigger.Kill)) return;
         var last = character.lastHitBy;
         if (killer == null && last > -1 && last < CharMgr.character.Length && CharMgr.character[last].playerIdx > -1)
             killer = CharMgr.character[last];
@@ -174,7 +184,9 @@ public static class ItemTriggerPatch
     private static void Regenerate(Character ___character, float frameTime)
     {
         var c = ___character;
-        if (RuleStore.ItemBonuses == null || !LocalPlayer(c) || !Alive(c)) return;
+        if (!LocalPlayer(c)) return;
+        ItemBuffs.Tick(PlayerMgr.player[c.playerIdx], Alive(c), frameTime);
+        if (!ItemBonusPatch.Enabled || !Alive(c)) return;
         var health = Value(c, HealthRegen);
         if (health > 0f) c.hp = Restore(c.hp, c.stats.GetMaxHP(), health * frameTime);
         var focus = Value(c, FocusRegen);
