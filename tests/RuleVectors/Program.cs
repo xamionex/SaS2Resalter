@@ -7,6 +7,15 @@ internal static partial class Program
     private static int _failures;
     private static string _root;
 
+    private static void VariationTests()
+    {
+        Check(SaS2Resalter.ItemBonusRules.Vary(100, 0, 0, 0, 0, 0.7, 0.2) == 100, "no variation keeps the damage");
+        Check(Math.Abs(SaS2Resalter.ItemBonusRules.Vary(100, 0.5, 0.2, 0, 0, 0, 0) - 80) < 1e-9, "variation lower limit");
+        Check(Math.Abs(SaS2Resalter.ItemBonusRules.Vary(100, 0.5, 0.2, 0, 0, 1, 0) - 150) < 1e-9, "variation upper limit");
+        Check(Math.Abs(SaS2Resalter.ItemBonusRules.Vary(100, 0, 0, 10, 30, 0.5, 0) - 70) < 1e-9, "flat variation");
+        Check(SaS2Resalter.ItemBonusRules.Vary(10, 0, 0, 0, 50, 0, 0) == 0, "variation never heals");
+    }
+
     private static void Check(bool ok, string name)
     {
         if (ok) return;
@@ -40,6 +49,7 @@ internal static partial class Program
             SkillRankTests();
             ConsumableTests();
             ItemBonusTests();
+            VariationTests();
         }
         finally
         {

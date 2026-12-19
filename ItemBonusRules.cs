@@ -53,7 +53,20 @@ public sealed class ItemBonusRules
 
     public static int Field(Trigger trigger, Gain gain) => TriggerBase + (int)trigger * GainCount + (int)gain;
 
-    public const int FieldCount = TriggerBase + 5 * GainCount;
+    public const int VariationPercentPlus = TriggerBase + 5 * GainCount;
+    public const int VariationPercentMinus = VariationPercentPlus + 1;
+    public const int VariationFlatPlus = VariationPercentPlus + 2;
+    public const int VariationFlatMinus = VariationPercentPlus + 3;
+    public const int FieldCount = VariationPercentPlus + 4;
+
+    /// <summary>Damage of one hit, rolled evenly between the limits. The two rolls are in the range 0 to 1.</summary>
+    public static double Vary(double damage, double percentPlus, double percentMinus, double flatPlus,
+        double flatMinus, double percentRoll, double flatRoll)
+    {
+        var factor = 1.0 - percentMinus + (percentPlus + percentMinus) * percentRoll;
+        var flat = -flatMinus + (flatPlus + flatMinus) * flatRoll;
+        return Math.Max(0.0, damage * factor + flat);
+    }
 
     public readonly struct Target
     {
@@ -103,6 +116,10 @@ public sealed class ItemBonusRules
 
     private static readonly Dictionary<string, Target> PassiveTargets = new(StringComparer.Ordinal)
     {
+        { "MULT_DAM_VAR_PLUS", Flat(VariationPercentPlus) },
+        { "MULT_DAM_VAR_MINUS", Flat(VariationPercentMinus) },
+        { "ADD_DAM_VAR_PLUS", Flat(VariationFlatPlus) },
+        { "ADD_DAM_VAR_MINUS", Flat(VariationFlatMinus) },
         { "MULT_RUNSPEED", Flat(RunSpeedMult) },
         { "ADD_RUNSPEED", Flat(RunSpeedAdd) },
         { "MULT_FALL_DAMAGE_REDUCT", Flat(FallReduction) },
