@@ -39,6 +39,7 @@ internal static partial class Program
             TextureTests();
             SkillRankTests();
             ConsumableTests();
+            ItemBonusTests();
         }
         finally
         {

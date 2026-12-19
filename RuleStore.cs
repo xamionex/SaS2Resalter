@@ -35,6 +35,8 @@ public static class RuleStore
 
     private static readonly RuleSlot<ConsumableScriptRules> ConsumableSlot = new("spell_defs.json", ConsumableScriptRules.Parse);
 
+    private static readonly RuleSlot<ItemBonusRules> ItemBonusSlot = new("item_ext.json", ParseItemBonuses);
+
     private static int _lastCheck;
 
     public static Action<string> Log;
@@ -62,6 +64,15 @@ public static class RuleStore
         return parsed;
     }
 
+    public static ItemBonusRules ItemBonuses => ItemBonusSlot.Value;
+
+    private static ItemBonusRules ParseItemBonuses(System.Collections.Generic.Dictionary<string, object> data)
+    {
+        var parsed = ItemBonusRules.Parse(data);
+        foreach (var error in parsed.Errors) Log?.Invoke("[Rules] " + error + " (ignored)");
+        return parsed;
+    }
+
     public static CustomTextureRules Textures => TextureSlot.Value;
 
     public static SkillRankRules SkillRanks => RankSlot.Value;
@@ -80,6 +91,7 @@ public static class RuleStore
         TextureSlot.Refresh(Log);
         RankSlot.Refresh(Log);
         ConsumableSlot.Refresh(Log);
+        ItemBonusSlot.Refresh(Log);
     }
 
     [HarmonyPatch(typeof(Game1), "Update", typeof(GameTime))]

@@ -66,7 +66,7 @@ public sealed class BoostExpressions
         }
     }
 
-    private static string Unsupported(ValueExpr.Node node)
+    internal static string Unsupported(ValueExpr.Node node)
     {
         switch (node)
         {
