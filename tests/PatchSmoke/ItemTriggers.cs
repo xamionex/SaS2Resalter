@@ -10,6 +10,8 @@ internal static partial class Program
     private static void ItemTriggerCases(Harmony harmony)
     {
         Patch(harmony, typeof(ItemTriggerPatch));
+        Patch(harmony, typeof(DamageVariationPatch));
+        Patch(harmony, typeof(WeaponStatsPatch));
         Patch(harmony, typeof(ItemBuffs));
         Patch(harmony, typeof(ProjectilePatch));
         Patch(harmony, typeof(ProjectilePatch.SpriteScale));

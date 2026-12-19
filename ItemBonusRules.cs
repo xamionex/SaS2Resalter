@@ -182,6 +182,29 @@ public sealed class ItemBonusRules
 
     public List<string> Errors { get; } = new();
 
+    /// <summary>Own values of one weapon. Null keeps the game's value.</summary>
+    public sealed class WeaponStats
+    {
+        public float? Stamina;
+        public float? Poise;
+        public float? AttackSpeed;
+        public float? Reach;
+        public float? CastSpeed;
+    }
+
+    private readonly Dictionary<string, WeaponStats> _weapons = new(StringComparer.OrdinalIgnoreCase);
+
+    public WeaponStats Weapon(string item) => item != null && _weapons.TryGetValue(item, out var stats) ? stats : null;
+
+    public bool HasWeaponStats => _weapons.Count > 0;
+
+    private static float? Number(Dictionary<string, object> fields, string key, float min, float max)
+    {
+        var value = MiniJson.Num(MiniJson.Field(fields, key), double.NaN);
+        if (double.IsNaN(value)) return null;
+        return (float)Math.Min(max, Math.Max(min, value));
+    }
+
     public static IEnumerable<string> KnownIds => Targets.Keys;
 
     public static bool TryTarget(string id, out Target target) => Targets.TryGetValue(id, out target);
@@ -201,7 +224,18 @@ public sealed class ItemBonusRules
         foreach (var pair in RuleJson.RequireObject(data, "items"))
         {
             var entry = MiniJson.AsObject(pair.Value);
-            var shot = MiniJson.Str(MiniJson.Field(MiniJson.AsObject(MiniJson.Field(entry, "fields")), "shoots"));
+            var fields = MiniJson.AsObject(MiniJson.Field(entry, "fields"));
+            var stats = new WeaponStats
+            {
+                Stamina = Number(fields, "stamina_cost", 0f, 1000f),
+                Poise = Number(fields, "poise_damage", 0f, 1000f),
+                AttackSpeed = Number(fields, "attack_speed", 0.25f, 3f),
+                Reach = Number(fields, "reach", 0.25f, 3f),
+                CastSpeed = Number(fields, "cast_speed", 0.25f, 3f),
+            };
+            if ((stats.Stamina ?? stats.Poise ?? stats.AttackSpeed ?? stats.Reach ?? stats.CastSpeed).HasValue)
+                rules._weapons[pair.Key] = stats;
+            var shot = MiniJson.Str(MiniJson.Field(fields, "shoots"));
             if (shot.Length > 0) rules._shots[pair.Key] = shot;
             var rows = MiniJson.AsArray(MiniJson.Field(entry, "affixes"));
             var table = BonusTable.Parse(rows, pair.Key, rules.Errors);
