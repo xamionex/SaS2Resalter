@@ -22,7 +22,12 @@ public sealed class UpgradeRules
         public bool Global;
     }
 
+    public const int VanillaMax = 10;
+
     private readonly List<Group> _groups = new();
+
+    /// <summary>Highest upgrade any group allows.</summary>
+    public int HighestMax { get; private set; } = VanillaMax;
 
     public static UpgradeRules Parse(Dictionary<string, object> data)
     {
@@ -52,6 +57,7 @@ public sealed class UpgradeRules
                 foreach (var item in items)
                     group.Items.Add(MiniJson.Str(item));
             rules._groups.Add(group);
+            rules.HighestMax = Math.Max(rules.HighestMax, group.Levels.Count);
         }
         return rules;
     }
@@ -66,9 +72,15 @@ public sealed class UpgradeRules
     /// <summary>Material count, or 0 to keep the vanilla count.</summary>
     public int Count(string item, int level) => Find(item, level)?.Count ?? 0;
 
+    /// <summary>Highest upgrade of an item. Only groups with more than ten levels raise it.</summary>
+    public int Max(string item) => Math.Max(VanillaMax, FindGroup(item)?.Levels.Count ?? 0);
+
+    private Group FindGroup(string item) =>
+        _groups.Find(g => g.Items.Contains(item)) ?? _groups.Find(g => g.Global);
+
     private Level Find(string item, int level)
     {
-        var group = _groups.Find(g => g.Items.Contains(item)) ?? _groups.Find(g => g.Global);
+        var group = FindGroup(item);
         if (group == null || level < 0 || level >= group.Levels.Count) return null;
         return group.Levels[level];
     }

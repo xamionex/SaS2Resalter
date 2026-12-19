@@ -32,7 +32,24 @@ internal static partial class Program
         Check(LootCatalog.GetLootIdxOrNegative("test_ore") >= 0, "test material resolves");
         Check(LevelEnhance.GetLootStr(sword, 0) == "test_ore", "custom upgrade material");
         Check(Count() == 7, "custom material count (all four callers patched)");
+        var blank = "{\"name\":\"\",\"req_count\":0}";
+        var ten = blank + "," + string.Join(",", System.Linq.Enumerable.Repeat(blank, 8)) + ",{\"name\":\"test_ore\",\"req_count\":7}";
+        Write("rules/lootupgrades.json", "{\"groups\":{\"g\":{\"materials\":[" + ten + "," + blank + "," + blank + "],\"items\":[\"test_sword\"]}}}");
+        Check(LevelEnhance.GetLootStr(sword, 11) == "test_ore", "a blank level above +10 repeats the last material");
+        Check((int)AccessTools.Method(typeof(UpgradePatch), "MaxUpgrade").Invoke(null, new object[] { item }) == 12, "upgrade limit of 12");
+        var listed = PatchProcessor.GetCurrentInstructions(AccessTools.Method(typeof(LevelEnhance), nameof(LevelEnhance.CreateList)));
+        Check(listed.Exists(i => i.Calls(AccessTools.Method(typeof(UpgradePatch), "MaxUpgrade"))), "upgrade list uses the limit");
+        var equipment = Blank<PlayerEquipment>();
+        var scaled = AccessTools.Method(typeof(PlayerEquipment), "GetScaledGearUpgrade");
+        int Scaled(int upgrade, int cap)
+        {
+            equipment.maxScaledUpgrade = cap;
+            return (int)scaled.Invoke(equipment, new object[] { upgrade });
+        }
+        Check(Scaled(12, 10) == 12 && Scaled(40, 10) == 12, "gear above +10 counts up to the limit");
+        Check(Scaled(12, 4) == 4 && Scaled(3, 10) == 3, "online scaling still applies");
         Delete("rules/lootupgrades.json");
+        Check(Scaled(12, 10) == 10, "vanilla limit restored");
         Check(LevelEnhance.GetLootStr(sword, 0) == vanilla && Count() == 1, "vanilla material and count restored");
     }
 }
