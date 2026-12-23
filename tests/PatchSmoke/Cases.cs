@@ -20,6 +20,7 @@ internal static partial class Program
         ItemBonusCases(harmony);
         ItemTriggerCases(harmony);
         MageSpawnCases(harmony);
+        GauntletCases(harmony);
     }
 
     private static void LetterCases(Harmony harmony)

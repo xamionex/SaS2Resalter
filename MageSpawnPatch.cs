@@ -9,6 +9,7 @@ using Chronicler.missions;
 using HarmonyLib;
 using ProjectMage.character;
 using ProjectMage.character.script;
+using ProjectMage.gamestate.arenastate;
 using ProjectMage.gamestate.mage;
 
 namespace SaS2Resalter;
@@ -133,7 +134,7 @@ public static class MageSpawnPatch
         else RuleStore.Log?.Invoke("[MageSpawns] " + mission.name + ": " + slot.Mage + " is missing or has no Mage flag, keeping " + vanilla.Monster + ".");
     }
 
-    private static bool IsMage(string name)
+    internal static bool IsMage(string name)
     {
         if (!MonsterCatalog.indexLookup.TryGetValue(name, out var index)) return false;
         var def = MonsterCatalog.monsterDef[index];
@@ -221,7 +222,7 @@ public static class MageSpawnPatch
 
     /// <summary>
     /// Minions name the one mage that summons them, so a custom mage has none of its own.
-    /// It uses the configured mage's minions, or those of the mage it replaces.
+    /// It uses the configured mage's minions, those of the mage it replaces, or those of a mage with the same character model.
     /// </summary>
     [HarmonyPatch(typeof(Mage), nameof(Mage.Activate))]
     [HarmonyPostfix]
@@ -235,7 +236,20 @@ public static class MageSpawnPatch
     private static string MinionSource(string mage, bool hasMinions)
     {
         if (RuleStore.MageSpawns != null && RuleStore.MageSpawns.MinionsFrom.TryGetValue(mage, out var source)) return source;
-        return hasMinions || _current == null ? null : Original(_current);
+        if (hasMinions) return null;
+        if (_current != null) return Original(_current);
+        return (GauntletMgr.IsActive ? GauntletSpawnPatch.Replaced(mage) : null) ?? SameModel(mage);
+    }
+
+    private static string SameModel(string mage)
+    {
+        var model = MonsterCatalog.monsterDef[MonsterCatalog.indexLookup[mage]].def;
+        return MonsterCatalog.monsterDef.FirstOrDefault(d => d.name != mage && d.def == model && IsMage(d.name) && HasMinions(d.name))?.name;
+    }
+
+    private static bool HasMinions(string mage)
+    {
+        return MonsterCatalog.monsterDef.Any(d => d.type == 1 && d.monsterField[FieldSummoner].strData == mage);
     }
 
     private static void FillMinions(Mage mage, string summoner)

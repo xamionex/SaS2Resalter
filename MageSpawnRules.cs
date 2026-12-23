@@ -23,6 +23,15 @@ public sealed class MageSpawnRules
         public readonly Dictionary<int, Slot> Slots = new();
     }
 
+    public sealed class GauntletMage
+    {
+        public string Mage;
+        public bool Off;
+
+        /// <summary>In the pool without the named hunt of this mage.</summary>
+        public bool Always;
+    }
+
     /// <summary>The network packets carry the tier in one byte.</summary>
     private const int MaxTier = 255;
 
@@ -38,6 +47,14 @@ public sealed class MageSpawnRules
 
     /// <summary>Mage name to the mage whose minions it summons.</summary>
     public readonly Dictionary<string, string> MinionsFrom = new();
+
+    /// <summary>Changes to the vanilla gauntlet mages by name.</summary>
+    public readonly Dictionary<string, GauntletMage> GauntletPool = new();
+
+    public readonly List<string> GauntletExtra = new();
+
+    /// <summary>Start tier of a gauntlet to the fixed mages of its rounds, both counted from 0.</summary>
+    public readonly Dictionary<int, Dictionary<int, string>> GauntletRounds = new();
 
     public readonly List<string> Errors = new();
 
@@ -67,7 +84,38 @@ public sealed class MageSpawnRules
         }
         foreach (var pair in Entries(data, "minions_from"))
             if (pair.Value is string source && source.Length > 0) rules.MinionsFrom[pair.Key] = source;
+        rules.ParseGauntlet(Entries(data, "gauntlet"));
         return rules;
+    }
+
+    private void ParseGauntlet(Dictionary<string, object> data)
+    {
+        foreach (var pair in Entries(data, "pool"))
+        {
+            var entry = MiniJson.AsObject(pair.Value);
+            GauntletPool[pair.Key] = new GauntletMage
+            {
+                Mage = Text(entry, "mage"),
+                Off = MiniJson.Bool(MiniJson.Field(entry, "off")),
+                Always = MiniJson.Bool(MiniJson.Field(entry, "always")),
+            };
+        }
+        foreach (var extra in MiniJson.AsArray(MiniJson.Field(data, "extra")) ?? new List<object>())
+            if (extra is string name && name.Length > 0) GauntletExtra.Add(name);
+        foreach (var pair in Entries(data, "tiers"))
+        {
+            if (!int.TryParse(pair.Key, out var tier))
+            {
+                Errors.Add("magespawns gauntlet: invalid tier " + pair.Key);
+                continue;
+            }
+            var rounds = GauntletRounds[tier] = new Dictionary<int, string>();
+            foreach (var round in Entries(MiniJson.AsObject(pair.Value)))
+            {
+                if (int.TryParse(round.Key, out var index) && index >= 0 && round.Value is string name && name.Length > 0) rounds[index] = name;
+                else Errors.Add("magespawns gauntlet: invalid round " + round.Key + " of tier " + pair.Key);
+            }
+        }
     }
 
     private static Slot ParseSlot(Dictionary<string, object> entry)
@@ -87,8 +135,10 @@ public sealed class MageSpawnRules
 
     private static Dictionary<string, object> Entries(Dictionary<string, object> data, string key)
     {
-        return MiniJson.AsObject(MiniJson.Field(data, key)) ?? new Dictionary<string, object>();
+        return Entries(MiniJson.AsObject(MiniJson.Field(data, key)));
     }
+
+    private static Dictionary<string, object> Entries(Dictionary<string, object> data) => data ?? new Dictionary<string, object>();
 
     private static string Text(Dictionary<string, object> data, string key)
     {
