@@ -191,6 +191,27 @@ public static class MagicPiercePatch
         return type == 17 ? EquippedRangedName(c) : LastUsedItemName(c);
     }
 
+    /// <summary>The item or monster a new particle comes from, as "item:name" or "monster:name". Null when only its parent can tell.</summary>
+    internal static string DirectSource(Character c, int type)
+    {
+        if (c.playerIdx < 0)
+        {
+            var idx = c.monsterIdx;
+            var monster = idx >= 0 && idx < MonsterCatalog.monsterDef.Count ? MonsterCatalog.monsterDef[idx].name : null;
+            return string.IsNullOrEmpty(monster) ? null : "monster:" + monster;
+        }
+
+        var item = type switch
+        {
+            // The particle that starts a runic art and spawns everything else of it.
+            48 => ChargingRuneName(c),
+            17 => EquippedRangedName(c),
+            52 or 82 => LastUsedItemName(c),
+            _ => null
+        };
+        return item == null ? null : "item:" + item;
+    }
+
     /// The item a character threw most recently (PlayerEquipment.UseItem).
     private static string LastUsedItemName(Character c)
     {

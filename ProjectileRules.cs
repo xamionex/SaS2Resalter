@@ -29,6 +29,8 @@ namespace SaS2Resalter
         public int Particle = -1;
         /// <summary>The particle's aux value this entry matches, which picks the kind of a ranged shot. Null matches any.</summary>
         public int? Flags;
+        /// <summary>The one item or monster a member entry is about, as "item:name" or "monster:name".</summary>
+        public string Source = "";
         public float? Speed;
         public float? Gravity;
         public float BaseGravity;
@@ -57,14 +59,29 @@ namespace SaS2Resalter
         public readonly Dictionary<string, ProjectileEntry> Custom =
             new Dictionary<string, ProjectileEntry>(StringComparer.OrdinalIgnoreCase);
 
-        public bool IsEmpty => Builtins.Count == 0 && Custom.Count == 0;
+        /// <summary>Rules for one item or monster of a built in, already filled up with the rule of the built in.</summary>
+        public readonly List<ProjectileEntry> Members = new List<ProjectileEntry>();
 
-        /// <summary>The built in override for a spawned particle. Exact flags win over any flags.</summary>
-        public ProjectileEntry Match(bool playerSide, int particle, int flags)
+        public bool IsEmpty => Builtins.Count == 0 && Custom.Count == 0 && Members.Count == 0;
+
+        /// <summary>The override for a spawned particle. The rule of its item or monster wins over the shared one.</summary>
+        public ProjectileEntry Match(bool playerSide, int particle, int flags, string source = null)
+        {
+            if (!string.IsNullOrEmpty(source))
+            {
+                var member = Match(Members, playerSide, particle, flags, source);
+                if (member != null) return member;
+            }
+            return Match(Builtins, playerSide, particle, flags, "");
+        }
+
+        // Exact flags win over any flags.
+        private static ProjectileEntry Match(List<ProjectileEntry> entries, bool playerSide, int particle, int flags, string source)
         {
             ProjectileEntry any = null;
-            foreach (var entry in Builtins)
+            foreach (var entry in entries)
             {
+                if (entry.Source != source) continue;
                 if (entry.PlayerSide != playerSide || entry.Particle != particle) continue;
                 if (!entry.Flags.HasValue) any = entry;
                 else if (entry.Flags.Value == flags) return entry;
@@ -101,6 +118,22 @@ namespace SaS2Resalter
                 {
                     var entry = ParseEntry(pair.Key, MiniJson.AsObject(pair.Value), false);
                     if (entry != null) set.Builtins.Add(entry);
+                }
+            var members = MiniJson.AsObject(MiniJson.Field(root, "members"));
+            if (members != null)
+                foreach (var pair in members)
+                {
+                    var own = MiniJson.AsObject(pair.Value);
+                    string source = MiniJson.Str(MiniJson.Field(own, "source"), "");
+                    if (own == null || source.Length == 0) continue;
+                    // Fields the member does not set come from its built in.
+                    var shared = builtins == null ? null : MiniJson.AsObject(MiniJson.Field(builtins, MiniJson.Str(MiniJson.Field(own, "base"), "")));
+                    var merged = shared == null ? new Dictionary<string, object>() : new Dictionary<string, object>(shared);
+                    foreach (var field in own) merged[field.Key] = field.Value;
+                    var entry = ParseEntry(pair.Key, merged, false);
+                    if (entry == null) continue;
+                    entry.Source = source;
+                    set.Members.Add(entry);
                 }
             var custom = MiniJson.AsObject(MiniJson.Field(root, "custom"));
             if (custom != null)

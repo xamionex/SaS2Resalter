@@ -56,6 +56,14 @@ internal static partial class Program
             "{\"projectiles\":{\"player:arrow\":{\"side\":\"player\",\"particle\":17,\"flags\":0,\"damage\":2,\"element\":\"fire\",\"pierce\":\"pierce\",\"pierce_kept\":0.5}}," +
             "\"custom\":{\"Frost Bolt\":{\"particle\":17,\"flags\":2}}}")));
         Check(shots.Match(true, 17, 0) != null && shots.Match(true, 17, 2) == null && shots.Match(false, 17, 0) == null, "projectile match by side and kind");
+        var grouped = ProjectileSet.Parse(MiniJson.AsObject(MiniJson.Parse(
+            "{\"projectiles\":{\"player:blast\":{\"side\":\"player\",\"particle\":30,\"damage\":2,\"element\":\"fire\"}}," +
+            "\"members\":{\"player:blast/item:rune\":{\"side\":\"player\",\"particle\":30,\"base\":\"player:blast\",\"source\":\"item:rune\",\"damage\":5}," +
+            "\"enemy:arrow/monster:archer\":{\"side\":\"enemy\",\"particle\":17,\"flags\":0,\"base\":\"enemy:arrow\",\"source\":\"monster:archer\",\"speed\":3}}}")));
+        var rune = grouped.Match(true, 30, 7, "item:rune");
+        Check(rune.Damage == 5f && rune.Element == "fire", "a member keeps what it does not change from its group");
+        Check(grouped.Match(true, 30, 7, "item:other").Damage == 2f && grouped.Match(true, 30, 7).Damage == 2f, "other items use the group");
+        Check(grouped.Match(false, 17, 0, "monster:archer").Speed == 3f && grouped.Match(false, 17, 0, "monster:other") == null, "a member works without a group rule");
         Check(shots.FindCustom("frost_bolt") != null, "custom projectile names ignore punctuation");
         var values = new[] { 10f, 0f, 6f, 0f, 0f, 0f };
         ProjectileSet.ApplyDamage(values, shots.Match(true, 17, 0), 1);

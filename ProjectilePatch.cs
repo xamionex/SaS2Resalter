@@ -42,6 +42,18 @@ internal static class ProjectileRuntime
     /// <summary>Blood and sparks made by a hit check are not children of the projectile.</summary>
     public static bool CheckingHit;
 
+    /// <summary>The item or monster of the particle that is spawning or updating. Its children belong to it too.</summary>
+    public static string Source;
+    private static ConditionalWeakTable<Particle, string> _sources = new();
+
+    public static string SourceOf(Particle p) => p != null && _sources.TryGetValue(p, out var source) ? source : null;
+
+    public static void SetSource(Particle p, string source)
+    {
+        _sources.Remove(p);
+        if (source != null) _sources.Add(p, source);
+    }
+
     public static ProjectileSet Set
     {
         get
@@ -51,6 +63,7 @@ internal static class ProjectileRuntime
             {
                 _tagged = set;
                 _tags = new ConditionalWeakTable<Particle, ProjectileTag>();
+                _sources = new ConditionalWeakTable<Particle, string>();
             }
 
             return set;
@@ -251,6 +264,13 @@ public static class ProjectilePatch
     private static float _scale = 1f;
     private static bool _widening;
 
+    /// <summary>What a particle's Init and Update put back when they end.</summary>
+    public struct Scope
+    {
+        internal ProjectileTag Spawner;
+        internal string Source;
+    }
+
     // A ranged shot above this aux value has landed and only tumbles.
     private static bool Flying(Particle p) => p.type != 17 || p.aux < 32;
 
@@ -258,18 +278,25 @@ public static class ProjectilePatch
     [HarmonyPrefix]
     // ReSharper disable once InconsistentNaming
     private static void InitPrefix(Particle __instance, ref int type, ref Vector2 traj, ref float size, ref int aux, int owner,
-        out ProjectileTag __state)
+        out Scope __state)
     {
-        __state = ProjectileRuntime.Spawner;
+        __state = new Scope { Spawner = ProjectileRuntime.Spawner, Source = ProjectileRuntime.Source };
+        var parent = __state.Spawner;
         var set = ProjectileRuntime.Set;
         if (set == null && RuleStore.ItemBonuses == null) return;
         ProjectileRuntime.Forget(__instance);
         var c = ProjectileRuntime.CharacterOf(owner);
+        if (set != null && set.Members.Count > 0)
+        {
+            // Read before a custom projectile changes the type.
+            ProjectileRuntime.Source = (c == null ? null : MagicPiercePatch.DirectSource(c, type)) ?? __state.Source;
+            ProjectileRuntime.SetSource(__instance, ProjectileRuntime.Source);
+        }
         var entry = ProjectileRuntime.Spawning;
         if (entry != null && entry.Particle != type) entry = null;
         if (entry != null) ProjectileRuntime.Spawning = null;
         // A shot that another particle turns into is not replaced again.
-        if (entry == null && __state == null)
+        if (entry == null && parent == null)
         {
             var shot = ProjectileRuntime.Shot(c, type);
             if (shot != null)
@@ -284,7 +311,7 @@ public static class ProjectilePatch
         }
 
         if (set == null) return;
-        if (entry == null && __state == null && c != null) entry = set.Match(c.playerIdx > -1, type, aux);
+        if (entry == null && parent == null && c != null) entry = set.Match(c.playerIdx > -1, type, aux, ProjectileRuntime.Source);
         ProjectileTag tag = null;
         if (entry != null)
         {
@@ -292,9 +319,9 @@ public static class ProjectilePatch
             if (entry.Speed.HasValue) traj = new Vector2(traj.X * entry.Speed.Value, traj.Y * entry.Speed.Value);
             if (entry.Size.HasValue) size *= entry.Size.Value;
         }
-        else if (__state != null && !ProjectileRuntime.CheckingHit)
+        else if (parent != null && !ProjectileRuntime.CheckingHit)
         {
-            tag = ProjectileRuntime.Tag(__instance, null, owner, __state);
+            tag = ProjectileRuntime.Tag(__instance, null, owner, parent);
         }
 
         ProjectileRuntime.Spawner = tag;
@@ -303,9 +330,10 @@ public static class ProjectilePatch
     [HarmonyPatch(typeof(Particle), nameof(Particle.Init))]
     [HarmonyPostfix]
     // ReSharper disable once InconsistentNaming
-    private static void InitPostfix(Particle __instance, ProjectileTag __state)
+    private static void InitPostfix(Particle __instance, Scope __state)
     {
-        ProjectileRuntime.Spawner = __state;
+        ProjectileRuntime.Spawner = __state.Spawner;
+        ProjectileRuntime.Source = __state.Source;
         var tag = ProjectileRuntime.Get(__instance);
         if (tag == null || tag.Inherited) return;
         if (tag.Entry.Lifetime.HasValue) __instance.frame *= tag.Entry.Lifetime.Value;
@@ -316,9 +344,10 @@ public static class ProjectilePatch
     [HarmonyPatch(typeof(Particle), nameof(Particle.Update))]
     [HarmonyPrefix]
     // ReSharper disable once InconsistentNaming
-    private static void UpdatePrefix(Particle __instance, float frameTime, out ProjectileTag __state)
+    private static void UpdatePrefix(Particle __instance, float frameTime, out Scope __state)
     {
-        __state = ProjectileRuntime.Spawner;
+        __state = new Scope { Spawner = ProjectileRuntime.Spawner, Source = ProjectileRuntime.Source };
+        ProjectileRuntime.Source = ProjectileRuntime.SourceOf(__instance);
         var tag = ProjectileRuntime.Get(__instance);
         ProjectileRuntime.Spawner = tag;
         ProjectileRuntime.CheckingHit = false;
@@ -329,10 +358,11 @@ public static class ProjectilePatch
     [HarmonyPatch(typeof(Particle), nameof(Particle.Update))]
     [HarmonyPostfix]
     // ReSharper disable once InconsistentNaming
-    private static void UpdatePostfix(Particle __instance, ProjectileTag __state)
+    private static void UpdatePostfix(Particle __instance, Scope __state)
     {
         var tag = ProjectileRuntime.Spawner;
-        ProjectileRuntime.Spawner = __state;
+        ProjectileRuntime.Spawner = __state.Spawner;
+        ProjectileRuntime.Source = __state.Source;
         if (tag != null)
         {
             if (!__instance.exists)
