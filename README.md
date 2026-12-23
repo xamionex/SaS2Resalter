@@ -45,6 +45,7 @@ invalid file keeps the previous valid data. The schemas are in the editor's `doc
 - `rules/letterscaling.json`: stat scaling letter thresholds.
 - `rules/lootupgrades.json`: upgrade material and count per item and level. More than ten levels let an item go above +10.
 - `rules/weaponclasses.json`: stamina cost and poise damage per weapon subtype.
+- `rules/magespawns.json`: mage, tier, behavior and texts of every roaming, hunt and bounty slot, and whose minions a custom mage summons.
 - `rules/charactersheet.json`: player base stats, softcap, stamina regen and dodge, sprint and block costs, run speed, roll weight thresholds, parry window, death losses, sell ratio, fall damage and bonuses every character has.
 - `rules/globals.json`: armor defense divisor, enemy poise reset, poise recovery and knockback, and status effect damage, duration, buildup and threshold ratios.
 - `item_ext.json`: item bonuses, including event and consumable timed bonuses, and `fields.shoots`.

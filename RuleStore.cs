@@ -37,6 +37,8 @@ public static class RuleStore
 
     private static readonly RuleSlot<ItemBonusRules> ItemBonusSlot = new("item_ext.json", ParseItemBonuses);
 
+    private static readonly RuleSlot<MageSpawnRules> MageSpawnSlot = new("rules/magespawns.json", ParseMageSpawns);
+
     private static int _lastCheck;
 
     public static Action<string> Log;
@@ -91,6 +93,15 @@ public static class RuleStore
         return parsed;
     }
 
+    public static MageSpawnRules MageSpawns => MageSpawnSlot.Value;
+
+    private static MageSpawnRules ParseMageSpawns(System.Collections.Generic.Dictionary<string, object> data)
+    {
+        var parsed = MageSpawnRules.Parse(data);
+        foreach (var error in parsed.Errors) Log?.Invoke("[Rules] " + error + " (ignored)");
+        return parsed;
+    }
+
     public static CustomTextureRules Textures => TextureSlot.Value;
 
     public static SkillRankRules SkillRanks => RankSlot.Value;
@@ -111,6 +122,9 @@ public static class RuleStore
         ConsumableSlot.Refresh(Log);
         ItemBonusSlot.Refresh(Log);
         ProjectileSlot.Refresh(Log);
+        var mageSpawns = MageSpawns;
+        MageSpawnSlot.Refresh(Log);
+        if (!ReferenceEquals(mageSpawns, MageSpawns)) MageSpawnPatch.Apply();
     }
 
     [HarmonyPatch(typeof(Game1), "Update", typeof(GameTime))]
