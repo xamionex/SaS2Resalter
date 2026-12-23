@@ -21,7 +21,7 @@ namespace SaS2Resalter;
 /// (-&gt; Common.ContentManager.Load). That abstraction exposes no "create texture from pixels"
 /// API, so we decode the PNG with our own managed PngDecoder, create a MonoGame Texture2D and
 /// upload pixels via SetData (using the real device behind Game1, which extends MonoGame's Game),
-/// premultiply it (XNB content is premultiplied), then wrap the MonoGame texture into a
+/// keep straight alpha like the game's own XNB textures, then wrap the MonoGame texture into a
 /// Common.Texture2D. Texture2D.FromStream is intentionally avoided because it pulls in
 /// SharpDX.MediaFoundation/Mathematics, which are unavailable in the game's runtime.
 ///
@@ -124,8 +124,11 @@ public static class TextureOverridePatch
         for (var i = 0; i < data.Length; i++)
         {
             var o = i * 4;
-            data[i] = XnaColor.FromNonPremultiplied(
-                img.Rgba[o], img.Rgba[o + 1], img.Rgba[o + 2], img.Rgba[o + 3]);
+            // Multiplying by alpha here would darken every soft edge.
+            data[i].R = img.Rgba[o];
+            data[i].G = img.Rgba[o + 1];
+            data[i].B = img.Rgba[o + 2];
+            data[i].A = img.Rgba[o + 3];
         }
         xna.SetData(data);
         return xna;
