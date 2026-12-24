@@ -1,5 +1,8 @@
 # SaS2Resalter
 
+This mod moved to [sas-resalinated](https://github.com/xamionex/sas-resalinated/tree/main/mods/SaS2Resalter).
+The Resalinated editor installs and updates it. This repo is archived.
+
 Loader for custom edits for Salt and Sacrifice, to be used with Resalinator
 
 Made with https://github.com/xamionex/SaltAndSacrificeBepInExTemplate
